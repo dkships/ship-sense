@@ -3970,7 +3970,7 @@ def _panel_grid(frame: progression.Frame, metric: progression.Metric, ax: _ProgA
                 f'class="ftick">{_prog_tick(v, metric)}</text>')
     out += (f'<line x1="{left}" y1="{bottom}" x2="{right}" y2="{bottom}" '
             f'stroke="var(--muted)" stroke-width="1"/>')
-    for when, label in progression.month_ticks(frame.start, frame.end, box.date_ticks):
+    for when, label in progression.frame_month_ticks(frame, box.date_ticks):
         x = ax.x(when)
         out += (f'<line x1="{x:.1f}" y1="{bottom}" x2="{x:.1f}" y2="{bottom + 4}" '
                 f'stroke="var(--muted)" stroke-width="1"/>'
@@ -4928,6 +4928,11 @@ PREVIEW_R2_LIVE = ("{questions} live questions in {cases} cases were asked on No
                    "2026, before their results existed. They resolve between {first} and "
                    "{last}, and each model's score appears as they do. {resolved} have "
                    "resolved so far.")
+# A later model's live answers given once a result in their case could exist (the
+# registered rule: such an answer "is marked as such"). One sentence per model.
+PREVIEW_R2_LIVE_LATE = ("{label} gave {n} of its {total} live answers on or after the first "
+                        "day a question in their case resolves, when a result could already "
+                        "exist.")
 PREVIEW_R2_INTERVAL_NOTE = ("Intervals resample organisations, because cases from one "
                             "organisation are not independent.")
 # A current model added after the round: extra rows after the round's, marked, and one
@@ -4945,6 +4950,7 @@ PREVIEW_R2_GONE_MARK = "no longer current"
 PREVIEW_R2_GONE_MD = "_(no longer current)_"
 PREVIEW_R2_SLOTS = ("PREVIEW_R2_LEDE", "PREVIEW_R2_CC_CAN", "PREVIEW_R2_CC_CANNOT",
                     "PREVIEW_R2_FC_CAN", "PREVIEW_R2_FC_CANNOT", "PREVIEW_R2_LIVE",
+                    "PREVIEW_R2_LIVE_LATE",
                     "PREVIEW_R2_INTERVAL_NOTE", "PREVIEW_R2_LATER", "PREVIEW_R2_LATER_SCOPE",
                     "PREVIEW_R2_LATER_MARK", "PREVIEW_R2_GONE", "PREVIEW_R2_GONE_MARK")
 
@@ -4965,6 +4971,30 @@ def _r2_later_note(data: dict) -> str:
                                     verb="was" if len(labels) == 1 else "were")
     n = len(data["lineup"])
     return f"{named} {PREVIEW_R2_LATER_SCOPE.format(n=n, s='' if n == 1 else 's')}"
+
+
+def _r2_late_live_note(data: dict) -> str:
+    """The mark for live answers a later model gave after a result could exist."""
+    notes = []
+    for m in data.get("added_later") or []:
+        live = m.get("live") or {}
+        late = live.get("answered_after_result", 0)
+        if not late:
+            continue
+        notes.append(PREVIEW_R2_LIVE_LATE.format(label=m["label"], n=late,
+                                                 total=live["answers_collected"]))
+    return " ".join(notes)
+
+
+def _r2_live_line(data: dict) -> str:
+    """The live questions' sentence, then the late-answer mark if any model needs one."""
+    live = data["tracks"]["live"]
+    dates = sorted(live["resolve_on"])
+    line = PREVIEW_R2_LIVE.format(questions=live["questions"], cases=live["cases"],
+                                  first=dates[0] if dates else "n/a",
+                                  last=dates[-1] if dates else "n/a", resolved=live["resolved"])
+    late = _r2_late_live_note(data)
+    return f"{line} {late}" if late else line
 
 
 def _r2_gone_note(data: dict) -> str:
@@ -5011,7 +5041,6 @@ def render_previews_r2_md(data: dict, board_version: str | None = None) -> str:
     cc, fc, live = data["tracks"]["claimcheck"], data["tracks"]["forecast"], data["tracks"]["live"]
     pooled = fc["views"]["pooled"]["models"]
     s, f = cc["set"], fc["set"]
-    dates = sorted(live["resolve_on"])
     lines = ["### Preview tracks (not in the Ship Sense Score)", "",
              f'{PREVIEW_R2_LEDE} {PREVIEW_R2_INTERVAL_NOTE} Registration: '
              f'[{data["registration"]["file"]}]({data["registration"]["file"]}), section '
@@ -5024,10 +5053,7 @@ def render_previews_r2_md(data: dict, board_version: str | None = None) -> str:
     lines.append(f'- **Forecast** ({f["new_cases"] + f["v48_cases"]} cases · {f["new_cases"]} new and '
                  f'{f["v48_cases"]} from v4.8): {fc["task"]} Interval score on the pooled set, lower is '
                  f'better. {PREVIEW_R2_FC_CAN} {PREVIEW_R2_FC_CANNOT}')
-    lines.append("- " + PREVIEW_R2_LIVE.format(questions=live["questions"], cases=live["cases"],
-                                              first=dates[0] if dates else "n/a",
-                                              last=dates[-1] if dates else "n/a",
-                                              resolved=live["resolved"]))
+    lines.append("- " + _r2_live_line(data))
     lines += ["", f"_{_r2_caption(data, board_version)}_", "",
               "| Model | Claim check (95% CI) | Errors per 100 claims (95% CI) "
               "| Forecast, pooled, lower is better (95% CI) |", "|---|---|---|---|"]
@@ -5157,10 +5183,7 @@ def _previews_r2_section(data: dict, board_version: str | None = None) -> str:
     f = fc["set"]
     fc_meta = (f'{f["new_cases"] + f["v48_cases"]} cases · {f["new_cases"]} new and {f["v48_cases"]} '
                'from v4.8 · lower is better')
-    dates = sorted(live["resolve_on"])
-    live_line = PREVIEW_R2_LIVE.format(questions=live["questions"], cases=live["cases"],
-                                       first=dates[0] if dates else "n/a",
-                                       last=dates[-1] if dates else "n/a", resolved=live["resolved"])
+    live_line = _r2_live_line(data)
     partial = (" <b>This build is partial:</b> some current models are not complete yet."
                if data.get("partial") else "")
     cc_head = ("<th>Model</th><th>Accuracy (95%&nbsp;CI) · errors per 100 claims</th>"
@@ -5901,7 +5924,7 @@ def _card_axes_svg(ax: _CardAxes) -> str:
             f'y2="{_CARD_PLOT_BOTTOM}" stroke="{_CARD_MUTED_INK}" stroke-width="1.5"/>')
 
     # A label near the chart edge slides inward instead of spilling out of it.
-    for when, label in progression.month_ticks(ax.frame.start, ax.frame.end, _CARD_DATE_TICKS):
+    for when, label in progression.frame_month_ticks(ax.frame, _CARD_DATE_TICKS):
         x = ax.x(when)
         half = _card_width(label, CARD_MIN_FONT_PX) / 2
         tx = min(max(x, _CARD_INNER_LEFT + half), _CARD_INNER_RIGHT - half)
