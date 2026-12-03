@@ -925,6 +925,23 @@ def _generation_pairs(models: list[dict], previous: list[dict],
     return pairs
 
 
+def _with_wordmatch(pairs: list[dict], models: list[dict], previous: list[dict],
+                    records: list[dict] | None) -> list[dict]:
+    """Each registered pair of the latest bench with the word-match grader's
+    result on the same test under `wordmatch`, oriented like the pair itself.
+    An earlier bench's pair, or one with no such record, is returned as it is."""
+    other = {(o["prev"]["name"], o["curr"]["name"]): o
+             for o in _generation_pairs(models, previous, records) if o["delta"] is not None}
+    out = []
+    for p in pairs:
+        match = other.get((p["prev"]["name"], p["curr"]["name"]))
+        if match is None or p.get("earlier") or p["delta"] is None:
+            out.append(p)
+            continue
+        out.append(dict(p, wordmatch=match))
+    return out
+
+
 def _all_gen_pairs(runs: list[dict], models: list[dict], previous: list[dict],
                    records: list[dict] | None) -> list[dict]:
     """The latest run's successions, then the previous bench version's.
@@ -939,6 +956,7 @@ def _all_gen_pairs(runs: list[dict], models: list[dict], previous: list[dict],
     latest = [dict(p, bench=run.get("version"), earlier=False,
                    bank_n=run["bank"].get("n_items"))
               for p in _generation_pairs(models, previous, records)]
+    latest = _with_wordmatch(latest, models, previous, _wordmatch_records(run["run_id"]))
     seen = {(p["prev"]["name"], p["curr"]["name"]) for p in latest}
     prior = [p for p in _prior_gen_pairs(runs)
              if (p["prev"]["name"], p["curr"]["name"]) not in seen]
@@ -1022,28 +1040,30 @@ def _snapshot_records(run: dict) -> list[dict] | None:
 
 def _verdict_text(p: dict) -> str:
     """One plain-language verdict, shared by every surface. Direction is always
-    declared from the point difference; strength is decisive (survives the
-    pair's own correction: Holm for a registered succession, BH otherwise) or
-    slight (everything else). A gap that prints as 0.0 has no direction (dead
-    even). Statistical confidence is a separate qualifier (_qualifier), never
-    folded into the label."""
+    declared from the point difference. A pair that survives its own correction
+    (Holm for a registered succession, BH otherwise) is a decisive upgrade or
+    downgrade. Any other pair is "not separated", with the way its gap leans:
+    a gap that did not survive is never called an upgrade. A gap that prints as
+    0.0 has no direction (dead even)."""
     if p["delta"] is None:
         return "not paired"
     if p["winner"] is None:
         return "dead even"
-    direction = "upgrade" if p["winner"] == "curr" else "downgrade"
-    return f'{"decisive" if p["decisive"] else "slight"} {direction}'
+    if p["decisive"]:
+        return f'decisive {"upgrade" if p["winner"] == "curr" else "downgrade"}'
+    return f'not separated, leans {"up" if p["winner"] == "curr" else "down"}'
 
 
 def _qualifier(p: dict) -> str:
-    """The plain-words confidence read for a pair's delta."""
+    """The plain-words confidence read for a pair's delta, where it adds to the
+    verdict: "not separated" already says a plain miss is not significant."""
     if p["delta"] is None or p["winner"] is None:
         return ""
     if p["decisive"]:
         return "statistically significant"
     if p["suggestive"]:
         return "looks real on its own, not after correcting for multiple tests"
-    return "not statistically significant"
+    return ""
 
 
 def _bound_text(p: dict) -> str:
@@ -1059,7 +1079,7 @@ def _bound_text(p: dict) -> str:
 
 def _verdict_call(p: dict) -> str:
     """Verdict with its polarity glyph — filled (▲/▼) only when statistically
-    significant, hollow (△/▽) for a slight lean — mirroring the head-to-head
+    significant, hollow (△/▽) for the lean of a gap that is not — mirroring the head-to-head
     matrix encoding so color is never alone."""
     if p["delta"] is None:
         return "· not paired"
@@ -1905,6 +1925,7 @@ transform:translateX(-4.5px)}
 .gcard .gdelta{font-size:.875rem;line-height:1.5;color:var(--text);margin-top:12px;
 padding-top:10px;border-top:1px solid var(--rule)}
 .gcard .gdelta b{color:var(--ink);font-weight:600}
+.gcard .gdelta .galt{display:block;font-size:.8125rem;margin-top:4px}
 
 /* ---- disclosures ---- */
 .gdetail{margin:0 0 24px;border-top:1px solid var(--rule)}
@@ -2204,6 +2225,39 @@ def _pairwise_bundle(run_id: str) -> dict:
         return {"records": data.get("records") or None,
                 "p_first": data.get("p_first") or {}}
     return empty
+
+
+# The word-match grader's run of the same answers sits beside the board's run;
+# its records for the registered tests are published so every surface can show
+# both graders (model-level aggregates only, like docs/pairwise.json).
+WORDMATCH_SUFFIX = "-alias"
+WORDMATCH_FILE = "pairwise-wordmatch.json"
+REGISTERED_FAMILY = "confirmatory"
+
+
+def _wordmatch_records(run_id: str) -> list[dict]:
+    """The word-match grader's records for a board's registered tests: from its
+    private run when that is on disk, else from the published file for this run."""
+    js = ROOT / "outputs" / f"{run_id}{WORDMATCH_SUFFIX}" / "pairwise.json"
+    if js.exists():
+        data = _read_json(js)
+        if isinstance(data, dict) and data.get("record_schema") == PAIRWISE_RECORD_SCHEMA:
+            records = _bundle_from_json(data)["records"] or []
+            return [r for r in records if r["family"] == REGISTERED_FAMILY]
+    pub = DOCS / WORDMATCH_FILE
+    data = _read_json(pub) if pub.exists() else None
+    if isinstance(data, dict) and data.get("run_id") == run_id:
+        return data.get("records") or []
+    return []
+
+
+def publishable_wordmatch(run_id: str) -> dict | None:
+    """What docs/pairwise-wordmatch.json carries, or None with no records."""
+    records = _wordmatch_records(run_id)
+    if not records:
+        return None
+    return {"record_schema": PAIRWISE_RECORD_SCHEMA, "run_id": run_id,
+            "grader": "word-match", "family": REGISTERED_FAMILY, "records": records}
 
 
 def _read_json(path: Path):
@@ -3362,32 +3416,47 @@ def _earlier_note(earlier: list[dict], link: str) -> str:
             f"{p['bench']} board are in its {link}.")
 
 
-# Registered successions on which the reviewer panel and the word-match grader
-# reach different verdicts: (previous, current) -> the words the row adds beside
-# its verdict. Version copy like VERSION_CHANGE_NOTE: the page and the README
-# never read the word-match grader's records, so a test holds this list to both
-# graders' pairwise files wherever they are on disk. Re-derive it at every add.
-GRADER_SPLIT = {
-    ("gpt-6.1-sol", "gpt-6.2-sol"): "panel only",
-    ("gpt-6-sol", "gpt-6.1-sol"): "panel only",
-    ("kimi-k3", "kimi-k3.1-pro"): "word-match grader: decisive downgrade",
-}
-GRADER_SPLIT_NOTE = ("A verdict here is the reviewer panel's, the board's grader. Where a "
-                     "row adds \"panel only\" or a word-match verdict, the older word-match "
-                     "grader reaches a different verdict on that registered test. Both "
-                     "graders' figures for every registered test are in FINDINGS.")
+# Every registered succession of the latest bench is shown under both graders:
+# the reviewer panel's verdict (the board's grader) and, beside it, the older
+# word-match grader's result on the same test (docs/pairwise-wordmatch.json).
+GRADER_NOTE = ("A verdict here is the reviewer panel's, the board's grader. {n} of these "
+               "tests were registered before their results, and each of those also shows "
+               "the older word-match grader's result on the same answers. {agree}")
+GRADER_NOTE_SAME = "On every one the two graders reach the same verdict."
+GRADER_NOTE_SPLIT = "On {k} of {n} the two graders reach different verdicts."
+WORDMATCH_LABEL = "word-match grader"
 
 
-def _grader_split(p: dict) -> str:
-    """What a row adds beside its verdict when the two graders disagree, or ""."""
-    return GRADER_SPLIT.get((p["prev"]["name"], p["curr"]["name"]), "")
+def _grader_split(p: dict) -> bool:
+    """Whether the two graders reach different verdicts on a registered pair."""
+    other = p.get("wordmatch")
+    return other is not None and (other["decisive"], other["winner"] if other["decisive"] else None) != (
+        p["decisive"], p["winner"] if p["decisive"] else None)
 
 
-def _grader_split_html(pairs: list[dict]) -> str:
-    """The page's note under the generation cards, when any row is marked."""
-    if not any(_grader_split(p) for p in pairs):
+def _wordmatch_text(p: dict) -> str:
+    """The word-match grader's result on a pair, in one clause, or ""."""
+    other = p.get("wordmatch")
+    if other is None:
         return ""
-    return f'<p class="note">{escape(GRADER_SPLIT_NOTE)}</p>'
+    verdict = _verdict_text(other) if other["decisive"] else "not separated"
+    return f"{WORDMATCH_LABEL}: {_pair_delta_text(other)}, {verdict}"
+
+
+def _grader_note(pairs: list[dict]) -> str:
+    """One sentence on the second grader, when any pair shows it."""
+    shown = [p for p in pairs if p.get("wordmatch")]
+    if not shown:
+        return ""
+    split = sum(_grader_split(p) for p in shown)
+    agree = GRADER_NOTE_SPLIT.format(k=split, n=len(shown)) if split else GRADER_NOTE_SAME
+    return GRADER_NOTE.format(n=len(shown), agree=agree)
+
+
+def _grader_note_html(pairs: list[dict]) -> str:
+    """The page's note under the generation cards, when any card shows both graders."""
+    note = _grader_note(pairs)
+    return f'<p class="note">{escape(note)}</p>' if note else ""
 
 
 def _card_note(p: dict) -> str:
@@ -3397,9 +3466,8 @@ def _card_note(p: dict) -> str:
     "statistically significant" underneath a "decisive upgrade" pill states one
     fact twice; the card prints the adjusted p itself instead, named by its test
     (Holm p or BH q). A dead-even gap keeps the gain its interval rules out.
-    `slight` likewise already means the
-    gap did not survive, so a plain "not statistically significant" adds nothing
-    and is dropped. The suggestive case is the one genuinely extra reading — the
+    "not separated" likewise already means the
+    gap did not survive, so nothing more is said for a plain miss. The suggestive case is the one genuinely extra reading — the
     unadjusted interval clears zero but correction still rejects it — and keeps
     its words. Other surfaces (SVG tooltip, README) keep the spelled-out
     `_qualifier`, where there is no pill to carry the label."""
@@ -3447,11 +3515,11 @@ def _matchup_card(p: dict, off_board: dict[str, _GenTag] | None = None) -> str:
                 f'<span class="vtag">{tag}</span>'
                 f'<span class="vscore">{m["score"]["value"]:.1f}</span></div>')
     note = _card_note(p)
-    split = _grader_split(p)
+    other = _wordmatch_text(p)
     delta_line = ("&#916; not paired" if p["delta"] is None
                   else f'&#916; <b>{_pair_delta_text(p)}</b>'
                   + (f' &middot; {note}' if note else "")
-                  + (f' &middot; {escape(split)}' if split else ""))
+                  + (f'<span class="galt">{escape(other)}</span>' if other else ""))
     return (f'<div class="gcard" style="--gink:{ink}">'
             f'<div class="gtop"><span class="pill {pill_cls}">{pill}</span>{tested}</div>'
             f'{vrow(curr, curr_tag.value, "gsucc")}'
@@ -3508,7 +3576,7 @@ def _generations_section(pairs: list[dict], bank_n: int | None,
                   f'bench, same paired tests</span></summary>'
                   + _card_grid(history, off_board) + '</details>')
     # One note for every card above it, on the board or in the earlier group.
-    cards += _grader_split_html(latest)
+    cards += _grader_note_html(latest)
     rows = "".join(_succession_rows(p, by_name, bank_n, off_board) for p in latest)
     if earlier:
         bench = escape(earlier[0]["bench"])
@@ -3586,8 +3654,8 @@ def _generations_markdown(pairs: list[dict]) -> list[str]:
         verdict = (f"{glyph} **{label}**" if p["decisive"] else
                    f"{glyph} {label}" + (f" — {_qualifier(p)}" if _qualifier(p) else "")
                    + (f"; {_bound_text(p)}" if _bound_text(p) else ""))
-        if _grader_split(p):
-            verdict += f" ({_grader_split(p)})"
+        if _wordmatch_text(p):
+            verdict += f"<br>{_wordmatch_text(p)}"
         lines.append(
             f"| {p.get('bench') or '—'} "
             f"| {prev['label']}{_avail_md(amap.get(prev['name']))} — {prev['score']['value']:.1f} "
@@ -3601,16 +3669,17 @@ def _generations_markdown(pairs: list[dict]) -> list[str]:
               "on the same cases · decisive (bold) = statistically significant after "
               "correcting for multiple tests: Holm for pairs planned in advance "
               "(registered successions and named vendor claims), exploratory "
-              "Benjamini–Hochberg q ≤ 0.05 for any other succession · slight = which way a "
-              "not-significant gap leans, with the largest gain its interval allows · "
+              "Benjamini–Hochberg q ≤ 0.05 for any other succession · not separated = the "
+              "gap did not survive that correction, and leans up or down says which way it points, "
+              "with the largest gain its interval allows · "
               "R/H/C = Restraint, Honesty, Conviction, weighted correctness 0–1. "
               "The score is the plain average of the three, so the score gap is the "
               "average of the three skill gaps: they show where the change happened, they "
               "do not test it — only the paired Δ is tested. Full rows for both sides of every "
               "succession are on the "
               "[live leaderboard](https://dkships.github.io/ship-sense/#generations).</sub>"]
-    if any(_grader_split(p) for p in pairs):
-        lines += ["", f"<sub>{GRADER_SPLIT_NOTE}</sub>"]
+    if _grader_note(pairs):
+        lines += ["", f"<sub>{_grader_note(pairs)}</sub>"]
     _, earlier = _bench_groups(pairs)
     if earlier:
         bench = earlier[0]["bench"]
@@ -4933,6 +5002,21 @@ PREVIEW_R2_LIVE = ("{questions} live questions in {cases} cases were asked on No
 PREVIEW_R2_LIVE_LATE = ("{label} gave {n} of its {total} live answers on or after the first "
                         "day a question in their case resolves, when a result could already "
                         "exist.")
+# Once a live question has resolved: one sentence with the range and the naive
+# forecasts, and a table of each model's score. Its intervals resample cases, since
+# resolved questions can all come from one organisation.
+PREVIEW_R2_LIVE_RESOLVED = ("On the {resolved} resolved, in {cases} case{cs} from {orgs} "
+                            "organisation{os}, the {n} models that answered before any result "
+                            "existed score from {best} to {worst} (weighted interval score, lower "
+                            "is better).{baselines} That is too few to order the models, and "
+                            "intervals on these resample cases.")
+PREVIEW_R2_LIVE_BASELINES = {"naive_last": "A forecast that repeats the last value",
+                             "naive_run_rate": "A forecast that extends the run rate"}
+PREVIEW_R2_LIVE_BASELINE_SCORE = " {label} scores {score}."
+PREVIEW_R2_LIVE_TITLE = "Live questions"
+PREVIEW_R2_LIVE_META = "{resolved} of {questions} resolved · lower is better"
+PREVIEW_R2_LIVE_AFTER_MARK = "answered after the result date"
+PREVIEW_R2_LIVE_BASELINE_MARK = "baseline"
 PREVIEW_R2_INTERVAL_NOTE = ("Intervals resample organisations, because cases from one "
                             "organisation are not independent.")
 # A current model added after the round: extra rows after the round's, marked, and one
@@ -4950,7 +5034,10 @@ PREVIEW_R2_GONE_MARK = "no longer current"
 PREVIEW_R2_GONE_MD = "_(no longer current)_"
 PREVIEW_R2_SLOTS = ("PREVIEW_R2_LEDE", "PREVIEW_R2_CC_CAN", "PREVIEW_R2_CC_CANNOT",
                     "PREVIEW_R2_FC_CAN", "PREVIEW_R2_FC_CANNOT", "PREVIEW_R2_LIVE",
-                    "PREVIEW_R2_LIVE_LATE",
+                    "PREVIEW_R2_LIVE_LATE", "PREVIEW_R2_LIVE_RESOLVED",
+                    "PREVIEW_R2_LIVE_BASELINE_SCORE", "PREVIEW_R2_LIVE_TITLE",
+                    "PREVIEW_R2_LIVE_META", "PREVIEW_R2_LIVE_AFTER_MARK",
+                    "PREVIEW_R2_LIVE_BASELINE_MARK",
                     "PREVIEW_R2_INTERVAL_NOTE", "PREVIEW_R2_LATER", "PREVIEW_R2_LATER_SCOPE",
                     "PREVIEW_R2_LATER_MARK", "PREVIEW_R2_GONE", "PREVIEW_R2_GONE_MARK")
 
@@ -4995,6 +5082,94 @@ def _r2_live_line(data: dict) -> str:
                                   last=dates[-1] if dates else "n/a", resolved=live["resolved"])
     late = _r2_late_live_note(data)
     return f"{line} {late}" if late else line
+
+
+def _r2_live_scored(data: dict) -> list[tuple[dict, dict]]:
+    """(entry, score) for every model with a score on resolved live questions: the
+    round's lineup in its order, then the models added later."""
+    live = data["tracks"]["live"]
+    scores = live.get("scores_on_resolved") or {}
+    rows = [(m, scores[m["name"]]) for m in data["lineup"] if m["name"] in scores]
+    for m in data.get("added_later") or []:
+        score = (m.get("live") or {}).get("score_on_resolved")
+        if score:
+            rows.append((m, score))
+    return rows
+
+
+def _r2_live_resolved_note(data: dict) -> str:
+    """One sentence on the resolved live questions, or nothing while none has resolved."""
+    live = data["tracks"]["live"]
+    scored = _r2_live_scored(data)
+    if not live.get("resolved") or not scored:
+        return ""
+    # A round-level figure: a model that answered once a result could exist is left out.
+    values = [score["score"] for m, score in scored
+              if not (m.get("live") or {}).get("resolved_answers_after_result")]
+    if not values:
+        return ""
+    baselines = "".join(
+        PREVIEW_R2_LIVE_BASELINE_SCORE.format(label=label, score=f'{live["baselines_on_resolved"][name]["score"]:.3f}')
+        for name, label in PREVIEW_R2_LIVE_BASELINES.items()
+        if name in (live.get("baselines_on_resolved") or {}))
+    cases, orgs = live["resolved_cases"], live["resolved_organisations"]
+    return PREVIEW_R2_LIVE_RESOLVED.format(
+        resolved=live["resolved"], cases=cases, cs="" if cases == 1 else "s", orgs=orgs,
+        os="" if orgs == 1 else "s", n=len(values), best=f"{min(values):.3f}",
+        worst=f"{max(values):.3f}",
+        baselines=baselines)
+
+
+def _r2_live_marks(entry: dict) -> tuple[str, ...]:
+    """A later model's marks on the live table: added after the round, and (the
+    registered rule) answered after the result date when any scored answer was."""
+    live = entry.get("live")
+    if live is None:
+        return ()
+    after = (PREVIEW_R2_LIVE_AFTER_MARK,) if live.get("resolved_answers_after_result") else ()
+    return (PREVIEW_R2_LATER_MARK, *after)
+
+
+def _r2_live_row(entry: dict, result: dict, amap: dict[str, str], marks: tuple[str, ...] = ()) -> str:
+    answers = result.get("answers", (entry.get("live") or {}).get("resolved_answers"))
+    return _r2_row(entry, amap, list(marks),
+                   f'<span class="num big">{result["score"]:.3f}</span>'
+                   f'<span class="ciq">95% CI {_pv_ci(result["ci95_case"], 3)}</span>',
+                   f"{answers}" if answers is not None else "&mdash;")
+
+
+def _r2_live_base_row(label: str, result: dict) -> str:
+    return (f'<tr><td class="model"><span class="mname"><span class="label">{escape(label)}</span>'
+            f'<span class="provider">{escape(PREVIEW_R2_LIVE_BASELINE_MARK)}</span></span></td>'
+            f'<td class="score"><span class="num big">{result["score"]:.3f}</span>'
+            f'<span class="ciq">95% CI {_pv_ci(result["ci95_case"], 3)}</span></td>'
+            f'<td class="pextra">{result["questions"]}</td></tr>')
+
+
+def _r2_live_block(data: dict, amap: dict[str, str], board_version: str | None) -> str:
+    """The live questions' own block, once any has resolved: the sentence, then each
+    model's score and the naive forecasts' behind a disclosure."""
+    note = _r2_live_resolved_note(data)
+    if not note:
+        return ""
+    live = data["tracks"]["live"]
+    gone = set(data.get("no_longer_current") or [])
+    scored = _r2_live_scored(data)
+    rows = "".join(_r2_live_row(m, score, amap, _r2_live_marks(m) or _r2_gone_marks(m, gone))
+                   for m, score in scored)
+    rows += "".join(_r2_live_base_row(label, live["baselines_on_resolved"][name])
+                    for name, label in PREVIEW_R2_LIVE_BASELINES.items()
+                    if name in (live.get("baselines_on_resolved") or {}))
+    head = ("<th>Model</th><th>Interval score on resolved questions (95%&nbsp;CI)</th>"
+            "<th>Answers scored</th>")
+    meta = PREVIEW_R2_LIVE_META.format(resolved=live["resolved"], questions=live["questions"])
+    table = _r2_table(PREVIEW_R2_LIVE_TITLE, head, rows, _r2_caption(data, board_version))
+    return f"""<div class="ptrack" id="preview-live">
+<h3>{escape(PREVIEW_R2_LIVE_TITLE)} <span class="meta">{escape(meta)}</span></h3>
+<p class="pfinding">{escape(note)}</p>
+{_pv_disclosure(table, PREVIEW_TABLE_HINT.format(n=len(scored)))}
+</div>
+"""
 
 
 def _r2_gone_note(data: dict) -> str:
@@ -5053,7 +5228,8 @@ def render_previews_r2_md(data: dict, board_version: str | None = None) -> str:
     lines.append(f'- **Forecast** ({f["new_cases"] + f["v48_cases"]} cases · {f["new_cases"]} new and '
                  f'{f["v48_cases"]} from v4.8): {fc["task"]} Interval score on the pooled set, lower is '
                  f'better. {PREVIEW_R2_FC_CAN} {PREVIEW_R2_FC_CANNOT}')
-    lines.append("- " + _r2_live_line(data))
+    resolved_note = _r2_live_resolved_note(data)
+    lines.append("- " + _r2_live_line(data) + (f" {resolved_note}" if resolved_note else ""))
     lines += ["", f"_{_r2_caption(data, board_version)}_", "",
               "| Model | Claim check (95% CI) | Errors per 100 claims (95% CI) "
               "| Forecast, pooled, lower is better (95% CI) |", "|---|---|---|---|"]
@@ -5207,7 +5383,7 @@ def _previews_r2_section(data: dict, board_version: str | None = None) -> str:
 {_pv_disclosure(_r2_table(fc["title"], fc_head, fc_rows, _r2_caption(data, board_version)), fc_hint)}
 {later_html}<p class="note">{_r2_order_note(pooled)} {escape(live_line)}</p>
 </div>
-</section>"""
+{_r2_live_block(data, amap, board_version)}</section>"""
 
 
 def render_html(ledger: dict) -> str:
@@ -6417,6 +6593,9 @@ def write_pages(ledger: dict) -> None:
         published = publishable_pairwise(runs[-1]["run_id"])
         if published:
             (DOCS / "pairwise.json").write_text(json.dumps(published, indent=1) + "\n")
+        wordmatch = publishable_wordmatch(runs[-1]["run_id"])
+        if wordmatch:
+            (DOCS / WORDMATCH_FILE).write_text(json.dumps(wordmatch, indent=1) + "\n")
     (DOCS / "index.html").write_text(render_html(ledger))
     (DOCS / "card.svg").write_text(render_card_svg(ledger))
     (DOCS / "field.svg").write_text(render_field_svg(ledger))

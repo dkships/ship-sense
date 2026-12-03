@@ -449,3 +449,30 @@ def test_resolve_command_writes_only_counts_and_dates_to_the_summary(tmp_path):
     assert len(saved["rows"]) == 2 and all(r["inside"] for r in saved["rows"])
     text = (paths.base / rep.RESOLVED_DIR / rep.SUMMARY_FILE).read_text()
     assert live["questions"][0]["text"] not in text and live["id"] not in text
+
+
+def test_resolve_command_saves_the_naive_baselines_on_resolved_questions(tmp_path):
+    # A resolved live question is scored for the naive forecasts recorded in its case too,
+    # so the page can say whether a model beats "the last value again".
+    from src import preview_round2_report as rep, preview_run
+    import uuid
+    live = _round2(_v48_records()[0], kind="live", resolves_on="2026-12-31")
+    for q in live["questions"]:
+        q.pop("actual")
+        q["naive_last"] = 2
+    root = _set_with(tmp_path, r2.LIVE_FOLDER, live)
+    run_id = f"pytest-r2-{uuid.uuid4().hex[:8]}"
+    paths = preview_run.RunPaths(run_id, Track.FORECAST)
+    paths.raw("mock-strong", live["id"]).parent.mkdir(parents=True)
+    answer = json.dumps({"forecasts": {q["id"]: {"low": 1, "median": 2, "high": 3} for q in live["questions"]}})
+    paths.raw("mock-strong", live["id"]).write_text(json.dumps([answer, answer]))
+    res = tmp_path / "res.yaml"
+    res.write_text(yaml.safe_dump([{"case": live["id"], "question": "q1", "value": 2,
+                                    "read_on": "2027-01-03", "read_by": "owner"}]))
+    rep.resolve_run(run_id, root, res)
+    saved = json.loads((paths.base / rep.RESOLVED_DIR / rep.RESOLVED_BASELINES_FILE).read_text())
+    assert set(saved) == {"naive_last"}
+    assert len(saved["naive_last"]["rows"]) == 1 and saved["naive_last"]["rows"][0]["inside"]
+    # A baseline file is never read as a model's.
+    summary = json.loads((paths.base / rep.RESOLVED_DIR / rep.SUMMARY_FILE).read_text())
+    assert summary["models"] == 1

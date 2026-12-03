@@ -25,6 +25,8 @@ RESOLVED_DIR = "resolved"
 SUMMARY_FILE = "summary.json"
 POOLED_FILE = "pooled.json"
 BASELINES_FILE = "baselines.json"
+# Beside the per-model files in RESOLVED_DIR; the underscore keeps it from reading as a model.
+RESOLVED_BASELINES_FILE = "_baselines.json"
 NOBRIEF_FILE = "nobrief_vs_normal.json"
 
 
@@ -108,6 +110,8 @@ def resolve_run(run_id: str, cases_dir: Path | None, resolutions: Path,
         raws = {c.id: read_json(paths.raw(name, c.id), []) for c in resolved}
         graded[name] = r2.grade_resolved(raws, resolved)
         (out_dir / f"{name}.json").write_text(json.dumps(graded[name], indent=1))
+    baselines = {name: {"rows": rows} for name, rows in r2.naive_baseline_rows(resolved).items() if rows}
+    (out_dir / RESOLVED_BASELINES_FILE).write_text(json.dumps(baselines, indent=1))
     summary = {**counts, "models": len(names)}
     (out_dir / SUMMARY_FILE).write_text(json.dumps(summary, indent=1))
     return summary
