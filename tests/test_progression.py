@@ -412,3 +412,14 @@ def test_takeaway_quotes_the_committed_best_to_date():
         score = 100 * point.value(pg.Metric.SCORE)
         quoted = f"{score:.1f} ({point.label}, {point.released:%B %Y})"
         assert quoted in lb.PROGRESS_TAKEAWAY
+
+
+def test_no_date_tick_falls_in_the_padding_after_the_run_date():
+    # A run dated in December pads the axis past January 1; a tick there sat at
+    # the chart's right edge with its label cut off (the 2026-12-03 board).
+    rows = [_row("a", "A", "openai", "2024-06-10", 70.0, (0.62, 0.81, 0.97)),
+            _row("b", "B", "google", "2026-11-23", 88.0, (0.90, 0.55, 0.80))]
+    frame = pg.chart_frame(_points(rows), date(2026, 12, 3))
+    assert frame.end > date(2027, 1, 1)
+    assert all(when <= frame.through for when, _ in frame.date_ticks)
+    assert all(when <= frame.through for when, _ in pg.frame_month_ticks(frame, 3))

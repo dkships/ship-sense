@@ -584,27 +584,16 @@ models:
     id: gpt-5.6-sol
     label: "GPT-5.6 Sol"
     released: "2026-07-09"       # openai.com/index/gpt-5-6 (GA; limited preview from 2026-06-26)
-    price_in: 4                  # cut from $5/$30 on 2026-08-24 (-20% in / -33% out); scored at the old price
-    price_out: 20                # PROMOTIONAL: "available until November 30, 2026" (first said through 2026-11-21), so it can revert
+    price_in: 5                  # back to $5/$30 from 2026-12-01: the $4/$20 promotional price of 2026-08-24
+    price_out: 30                # ("available until November 30, 2026") ended; cached input $0.50
     api: chat_completions
     migration_target: responses
     structured_outputs: true
     batch_supported: true      # re-probed 2026-07-31: the Batch API now accepts it
     batch_discount: 0.5
-    price_verified: "2026-11-13"   # re-read: pricing page footnote and the model page give the same date and $4/$20
+    price_verified: "2026-12-03"   # pricing page lists $5.00 / $30.00, no promotional note
+                                   # (notes/glm54-2026-12-03/PRICES-DUE.md)
     price_source: "https://developers.openai.com/api/docs/pricing"
-    # NOT an announced revert — OpenAI published an END DATE for the promotional
-    # guarantee, not a new price. The numbers below are the PRE-promotional
-    # price, recorded so whoever re-checks on 2026-12-01 has a baseline. The
-    # block exists to ARM test_no_price_is_past_its_announced_change_date, which
-    # goes red that day unless price_verified is bumped — the guard that Sonnet 5
-    # and Gemini 3.6 Flash both needed and did not have. Satisfied by EITHER
-    # outcome (promo held, or it reverted) so long as someone actually looks.
-    price_pending:
-      effective: "2026-12-01"
-      price_in: 5
-      price_out: 30
-      source: "https://developers.openai.com/api/docs/pricing"
   - name: gpt-5.6-terra
     provider: openai
     id: gpt-5.6-terra
@@ -899,20 +888,16 @@ models:
     id: gemini-4-argon
     label: "Gemini 4 Argon"
     released: "2026-10-13"       # cloud.google.com blog + ai.google.dev/models "New Stable"
-    price_in: 2                  # introductory through 2026-11-30; no prompt-length tier
-    price_out: 10
+    price_in: 4                  # from 2026-12-01; the introductory $2/$10 ended 2026-11-30. No prompt-length tier
+    price_out: 20
     api: generate_content
     structured_outputs: true
     batch_supported: true
     batch_discount: 0.5
-    price_verified: "2026-11-12"
+    price_verified: "2026-12-03"   # notes/glm54-2026-12-03/PRICES-DUE.md. The same page now calls Argon
+                                   # deprecated: "Effective December 15, 2026 ... API requests to
+                                   # `gemini-4-argon` will automatically route to Gemini 4 Carbon"
     price_source: "https://ai.google.dev/gemini-api/docs/pricing"
-    price_pending:
-      effective: "2026-12-01"
-      introductory: true      # vendor-announced launch price; the board marks it
-      price_in: 4
-      price_out: 20
-      source: "https://ai.google.dev/gemini-api/docs/pricing"
   # Gemini 4 Carbon — generally available and added 2026-11-10 (blog.google
   # gemini-4-carbon-now-available, dated November 10, 2026; an earlier limited release to
   # security researchers two weeks before). Stable id, no preview suffix. The post calls it
@@ -933,8 +918,8 @@ models:
     id: gemini-4-carbon
     label: "Gemini 4 Carbon"
     released: "2026-11-10"       # blog.google gemini-4-carbon-now-available (general availability)
-    price_in: 2                  # introductory through 2026-11-30; cached input $0.10 (then $0.20);
-    price_out: 10                # not on the free tier
+    price_in: 4                  # from 2026-12-01; the introductory $2/$10 ended 2026-11-30; cached input
+    price_out: 20                # $0.20; not on the free tier
     api: generate_content
     structured_outputs: true     # JSON response schema accepted 2026-11-10 (facts_probe.out)
     max_tokens: 65536            # rule 4 raise 2026-11-10 18:3x UTC, mid-run: 6 Restraint generations cut off
@@ -944,14 +929,8 @@ models:
                                  # predecessor): peak 22,565, 69%. notes/carbon-2026-11-10/cap_events.json
     batch_supported: true        # probed against Google's Batch API 2026-11-10, not the docs
     batch_discount: 0.5          # (notes/carbon-2026-11-10/batch_probe.out; gemini-4-argon control)
-    price_verified: "2026-11-12"
+    price_verified: "2026-12-03"   # notes/glm54-2026-12-03/PRICES-DUE.md
     price_source: "https://aistudio.google.com/docs/pricing"
-    price_pending:
-      effective: "2026-12-01"
-      introductory: true      # vendor-announced launch price; the board marks it
-      price_in: 4
-      price_out: 20
-      source: "https://aistudio.google.com/docs/pricing"
   # Gemini 4 Hydrogen — generally available and added 2026-11-12 (blog.google
   # introducing-gemini-4-hydrogen, dated Nov 12, 2026; changelog entry of the same day:
   # "generally available (GA)"). Stable id, no preview suffix. It takes the Flash slot:
@@ -2181,6 +2160,68 @@ models:
     batch_supported: false       # upload validator rejects glm-5.3 by name; control glm-5.1 passed; re-probed
                                  # 2026-10-07: glm-5.3 still off the list (1210); glm-5.1 now needs ID verification (1000)
     price_verified: "2026-11-09"
+    price_source: "https://docs.z.ai/guides/overview/pricing"
+
+  # GLM-5.4 — announced 2026-11-23 (z.ai/blog/glm-5.4, dated 2026-11-23; @Zai_org's
+  # launch post 10:27 UTC) for the GLM Coding Plan only: "API access will open after
+  # safety evaluation." The Model API opened 2026-12-02 (@Zai_org, 04:09 UTC: "GLM-5.4
+  # API is now available on Z.ai API Platform (api.z.ai) ... Pricing remains the same
+  # as GLM-5.3"). On this key the id was listed but refused on 2026-11-23 (403, code
+  # 1220) and answered on 2026-12-03 (notes/glm54-2026-12-03/ping.out); it was added
+  # that day. `released` is the launch date, when anyone could use the model through
+  # the vendor's subscription under this name; the board scores the pay-as-you-go API,
+  # which opened nine days later. No preview label, no dated snapshot id, no smaller
+  # 5.4 tier. Sources: notes/glm54-2026-12-03/SOURCES.md.
+  # SUCCESSOR OF glm-5.3, inferred from the labels ("GLM-5.4" parses to ("glm", (5, 4))
+  # and retires "GLM-5.3" once fully ranked). Z.ai never says "replaces": it says "our
+  # latest flagship model" and "Stronger performance with the Loop Transformer
+  # architecture"; glm-5.3 stays on sale at the same price with no retirement notice.
+  # The succession is its own family of one.
+  # NO CLAIM PAIR: see the note in hypotheses.yaml v4.10.
+  # SHIPPED DEFAULTS, as on 5.3: thinking is forced on ("returns an error if
+  # disabled") and reasoning_effort defaults to max (low / high / max). The harness
+  # sends neither. ONE DEFAULT DIFFERS: clear_thinking is false "for GLM-5.4 and
+  # later" (true before), so the model keeps earlier turns' reasoning when it is sent
+  # back. The harness already returns each assistant turn with its reasoning_content
+  # (src/run.py `_assistant_msg`), so Conviction's later turns run the way the vendor
+  # documents; a replay without it is also accepted (multiturn_probe.out).
+  # Probed 2026-12-03 before this entry, content-free (facts_probe.out): usage has the
+  # 5.3 shape (reasoning inside completion_tokens, cached inside prompt_tokens);
+  # max_tokens bounds reasoning and answer together (at 64 the answer came back empty,
+  # finish "length"); json_object answers; a strict json_schema request is accepted
+  # but the reference documents text and json_object only, so the prompt-level schema
+  # stays, as on 5.3. Four parallel calls all answered: --workers 4.
+  # BATCH: NOT SUPPORTED -> runs LIVE. The upload validator rejects glm-5.4 by name
+  # (code 1210; its supported list now includes glm-5.3, which uploaded on the same
+  # call as the control). src/batch.py still has no zai branch.
+  # Weights promised, not shipped: "Model weights will be released responsibly" (X,
+  # 11-23); "We plan to open-source the model weights responsibly after completing
+  # necessary safety hardening" (blog). No date, no licence named, nothing on
+  # huggingface.co/zai-org on 2026-12-03 -> weights: pending, in the open-weight group
+  # tagged "weights due" (David's 2026-10-12 ruling; the Kimi K3.1 Pro precedent,
+  # which had a date). Flip to open + licence when they ship.
+  # stream + timeout_s 240: the glm-5.3 reason above. Z.ai's page warns that 5.4
+  # "tends to get caught in overly long 'marathon thinking' loops".
+  - name: glm-5.4
+    provider: zai
+    id: glm-5.4
+    weights: pending             # z.ai/blog/glm-5.4: "We plan to open-source the model weights responsibly
+                                 # after completing necessary safety hardening"
+    weights_license: "Not yet named; no release date given"
+    base_url: https://api.z.ai/api/paas/v4/
+    label: "GLM-5.4"
+    released: "2026-11-23"       # z.ai/blog/glm-5.4 (launch; Model API opened 2026-12-02)
+    price_in: 1.4                # one row, no tiers, not introductory
+    price_out: 4.4
+    price_cached_in: 0.26        # cached storage "Limited-time Free", as on every Z.ai model
+    api: chat_completions
+    structured_outputs: false    # reference: response_format text | json_object only
+    stream: true
+    max_tokens: 32768            # sizing probe 2026-12-03 (glm-5.3's 5 longest cases, probed at 131,072): peak
+                                 # 10,550 tokens, 32% of 32,768 (above 70% of 8,192); cap bounds reasoning + answer
+    timeout_s: 240               # per chunk when streaming (see glm-5.3)
+    batch_supported: false       # upload validator rejects glm-5.4 (1210); control glm-5.3 passed, 2026-12-03
+    price_verified: "2026-12-03"
     price_source: "https://docs.z.ai/guides/overview/pricing"
 
   # --- MiniMax — 10th lab, added 2026-09-22 (MiniMax-M3, released 2026-06-01) ---

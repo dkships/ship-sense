@@ -496,3 +496,19 @@ def test_a_zero_width_accuracy_interval_points_to_its_note():
     row = lb._r2_cc_row({"name": "a", "label": "A", "provider": "mock"}, zero, {})
     assert "95% CI 1.000&#8288;&ndash;&#8288;1.000†</span>" in row
     assert "(0.0&#8288;&ndash;&#8288;0.0)†</span>" in row
+
+
+def test_live_answers_given_after_a_result_date_are_marked_in_one_sentence():
+    # Registered rule: "A live question it answers after the result exists is marked as such."
+    data = {"added_later": [
+        {"label": "Mock (early)", "live": {"answers_collected": 16, "answered_after_result": 0}},
+        {"label": "Mock (late)", "live": {"answers_collected": 16, "answered_after_result": 8}}]}
+    note = lb._r2_late_live_note(data)
+    assert note == ("Mock (late) gave 8 of its 16 live answers on or after the first day a "
+                    "question in their case resolves, when a result could already exist.")
+    assert "Mock (early)" not in note
+
+
+def test_no_late_live_answer_means_no_note():
+    assert lb._r2_late_live_note({"added_later": [{"label": "Mock", "live": {"answered_after_result": 0}}]}) == ""
+    assert lb._r2_late_live_note({}) == ""

@@ -504,9 +504,21 @@ def test_intro_step_needs_the_introductory_flag_and_a_future_date():
 
 
 def test_board_marks_an_introductory_price_and_names_the_step_up(monkeypatch):
-    """Gemini 4 Argon's $2/$10 runs to 2026-11-30: the cell carries the mark and the
-    footnote says what it becomes and when, in both the page and the README."""
+    """Gemini 4 Argon's $2/$10 ran to 2026-11-30: the cell carries the mark and the
+    footnote says what it becomes and when, in both the page and the README.
+
+    The registry dropped the block once the step-up took effect, so the test puts
+    the launch-window entry back instead of reading today's registry."""
     monkeypatch.setattr(lb, "_today", lambda: "2026-10-13")
+    intro = {"price_in": 2, "price_out": 10,
+             "price_pending": {"effective": "2026-12-01", "introductory": True,
+                               "price_in": 4, "price_out": 20}}
+    registry = dict(lb._display_registry())
+    registry["gemini-4-argon"] = dict(registry["gemini-4-argon"], **intro)
+    meta = dict(loader.model_meta())
+    meta["gemini-4-argon"] = dict(meta["gemini-4-argon"], price_in=2, price_out=10)
+    monkeypatch.setattr(lb, "_display_registry", lambda: registry)
+    monkeypatch.setattr(loader, "model_meta", lambda: meta)
     run = lb.load_ledger()["runs"][-1]
     row = next(m for m in lb._repriced(run["models"]) if m["name"] == "gemini-4-argon")
     assert row["price_next"] == {"from": "2026-12-01", "price_in": 4, "price_out": 20}

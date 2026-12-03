@@ -262,6 +262,12 @@ def month_ticks(start: date, end: date,
     return out
 
 
+def frame_month_ticks(frame: "Frame", limit: int = MAX_DATE_TICKS) -> list[tuple[date, str]]:
+    """A frame's month ticks, at most `limit`. None falls in the padding after
+    the last date plotted: a tick there sits on the chart's edge, label cut off."""
+    return month_ticks(frame.start, frame.through, limit)
+
+
 def chart_frame(points: list[Point], run_end: date,
                 metrics: tuple[Metric, ...] = tuple(Metric)) -> Frame:
     """Shared axes: time from the oldest release to the run date, values on
@@ -281,7 +287,7 @@ def chart_frame(points: list[Point], run_end: date,
         # Every interval on one value: open one snap step around it.
         lo, hi = max(0.0, hi - VALUE_SNAP), max(hi, VALUE_SNAP)
     return Frame(start=start, end=end, through=last, lo=lo, hi=hi,
-                 date_ticks=month_ticks(start, end),
+                 date_ticks=month_ticks(start, last),
                  value_ticks=value_ticks(lo, hi))
 
 
