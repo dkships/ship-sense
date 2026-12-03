@@ -824,23 +824,24 @@ def test_generation_pairs_orient_current_minus_previous():
     pairs = lb._generation_pairs(models, [prev], [rec2])
     assert pairs[0]["delta"] == pytest.approx(-5.2)
     assert (pairs[0]["lo"], pairs[0]["hi"]) == (pytest.approx(-10.9), pytest.approx(-0.2))
-    # Excludes zero without a Holm win: a slight downgrade, hollow glyph.
+    # Excludes zero without a Holm win: not separated, hollow glyph, and the lean.
     assert pairs[0]["winner"] == "prev" and not pairs[0]["decisive"]
-    assert lb._verdict_text(pairs[0]) == "slight downgrade"
-    assert lb._verdict_call(pairs[0]) == "▽ slight downgrade"
+    assert lb._verdict_text(pairs[0]) == "not separated, leans down"
+    assert lb._verdict_call(pairs[0]) == "▽ not separated, leans down"
     assert lb._qualifier(pairs[0]) == "looks real on its own, not after correcting for multiple tests"
     # Interval spans zero: direction still declared, significance in the words.
     rec3 = {"a": "new-1", "b": "old-1", "delta": 0.02, "lo": -0.016, "hi": 0.054,
             "holm_p": 1.0, "n_items": 67, "winner": None}
     pairs = lb._generation_pairs(models, [prev], [rec3])
     assert pairs[0]["winner"] == "curr" and not pairs[0]["decisive"]
-    assert lb._verdict_call(pairs[0]) == "△ slight upgrade"
-    assert lb._qualifier(pairs[0]) == "not statistically significant"
+    assert lb._verdict_call(pairs[0]) == "△ not separated, leans up"
+    # The verdict already says so; the qualifier adds nothing for a plain miss.
+    assert lb._qualifier(pairs[0]) == ""
 
 
 def test_a_gap_that_prints_as_zero_is_drawn_as_a_tie():
     """GPT-6 Sol over GPT-5.6 Sol was -0.01 board points: printed "-0.0" and
-    called a slight downgrade. A gap that rounds to 0.0 at the published
+    called a slight downgrade (the wording then). A gap that rounds to 0.0 at the published
     precision has no direction to show, but its interval still bounds it."""
     prev = dict(_fake_model("old-1", "Old 1", "openai", 91.3), superseded_by="new-1")
     curr = _fake_model("new-1", "New 1", "openai", 91.3)
@@ -932,45 +933,84 @@ def _registered_downgrade():
     return dict(lb._generation_pairs([prev, curr], [prev], [rec])[0], bench="v2.0")
 
 
-def test_a_row_the_word_match_grader_disputes_says_so(monkeypatch):
-    """GPT-6.1 Sol -> GPT-6.2 Sol printed "decisive downgrade" on the page and in
-    the README with no sign that the word-match grader does not find it, while
-    the hand-written docs gave both graders every time."""
+def _wordmatch(p: dict, delta: float, lo: float, hi: float, holm_p: float) -> dict:
+    """The same pair with a word-match grader's record attached, as the board does."""
+    prev, curr = p["prev"], p["curr"]
+    winner = None if holm_p > 0.05 else (curr["name"] if delta > 0 else prev["name"])
+    rec = {"a": curr["name"], "b": prev["name"], "delta": delta, "lo": lo, "hi": hi,
+           "n_items": 100, "winner": winner, "p_value": holm_p, "holm_p": holm_p,
+           "family": "confirmatory"}
+    return lb._with_wordmatch([p], [prev, curr], [prev], [rec])[0]
+
+
+def test_no_surface_calls_a_gap_that_is_not_separated_an_upgrade():
+    """GLM-5.3 -> GLM-5.4 (+1.5 [-0.9, +3.8], p 0.22) printed "slight upgrade" on
+    its card while the hand-written docs said "not separated"."""
+    prev = dict(_fake_model("old-1", "Old 1", "zai", 89.4), superseded_by="new-1")
+    curr = _fake_model("new-1", "New 1", "zai", 90.9)
+    rec = {"a": "new-1", "b": "old-1", "delta": 0.015, "lo": -0.009, "hi": 0.038,
+           "holm_p": 0.22, "p_value": 0.22, "n_items": 100, "winner": None,
+           "family": "confirmatory"}
+    p = dict(lb._generation_pairs([prev, curr], [prev], [rec])[0], bench="v2.0")
+    card, md = lb._matchup_card(p), "\n".join(lb._generations_markdown([p]))
+    for surface in (card, md):
+        assert "not separated, leans up" in surface
+        assert "upgrade" not in surface.replace("the upgrade claim decided", "")
+        assert "slight" not in surface
+    assert "not statistically significant" not in md
+
+
+def test_a_registered_succession_shows_both_graders():
+    """The card and the README row gave the panel's result alone, while the
+    hand-written docs gave both graders for every registered test."""
+    p = _wordmatch(_registered_downgrade(), -0.019, -0.040, 0.001, 0.07)
+    line = "word-match grader: -1.9 [-4.0, +0.1], not separated"
+    assert p["wordmatch"]["delta"] == pytest.approx(-1.9) and lb._grader_split(p)
+    assert line in lb._matchup_card(p)
+    md = "\n".join(lb._generations_markdown([p]))
+    assert f"**decisive downgrade**<br>{line}" in md
+    note = lb._grader_note([p])
+    assert note and note in md and escape(note) in lb._grader_note_html([p])
+    assert "On 1 of 1 the two graders reach different verdicts." in note
+
+
+def test_graders_that_agree_are_shown_and_counted_as_agreeing():
+    p = _wordmatch(_registered_downgrade(), -0.031, -0.055, -0.008, 0.01)
+    assert not lb._grader_split(p)
+    assert "word-match grader: -3.1 [-5.5, -0.8], decisive downgrade" in lb._matchup_card(p)
+    assert "On every one the two graders reach the same verdict." in lb._grader_note([p])
+
+
+def test_a_pair_without_a_word_match_record_shows_one_grader_and_no_note():
     p = _registered_downgrade()
-    monkeypatch.setattr(lb, "GRADER_SPLIT", {("old-1", "new-1"): "panel only"})
-    assert "panel only" in lb._matchup_card(p)
+    assert "word-match" not in lb._matchup_card(p)
     md = "\n".join(lb._generations_markdown([p]))
-    assert "**decisive downgrade** (panel only)" in md
-    assert lb.GRADER_SPLIT_NOTE in md
-    assert escape(lb.GRADER_SPLIT_NOTE) in lb._grader_split_html([p])
-
-    monkeypatch.setattr(lb, "GRADER_SPLIT", {})
-    assert "panel only" not in lb._matchup_card(p)
-    md = "\n".join(lb._generations_markdown([p]))
-    assert "panel only" not in md and lb.GRADER_SPLIT_NOTE not in md
-    assert lb._grader_split_html([p]) == ""
+    assert "word-match" not in md and lb._grader_note([p]) == ""
+    assert lb._grader_note_html([p]) == ""
 
 
-def test_the_disputed_rows_match_both_graders_records():
-    """The page never reads the word-match grader's records, so the list of rows
-    it marks is checked against them wherever both pairwise files are on disk
-    (not on a public clone, which has only the panel's)."""
+def test_an_earlier_bench_pair_never_takes_todays_word_match_record():
+    p = dict(_registered_downgrade(), earlier=True)
+    prev, curr = p["prev"], p["curr"]
+    rec = {"a": curr["name"], "b": prev["name"], "delta": -0.02, "lo": -0.04, "hi": 0.0,
+           "n_items": 100, "winner": None, "holm_p": 0.07, "family": "confirmatory"}
+    assert "wordmatch" not in lb._with_wordmatch([p], [prev, curr], [prev], [rec])[0]
+
+
+def test_published_word_match_records_are_the_registered_tests_of_this_board():
+    """docs/pairwise-wordmatch.json is what a public clone renders the second
+    grader from: this board's run, its registered tests, model-level only."""
     run_id = json.loads((lb.ROOT / "leaderboard.json").read_text())["runs"][-1]["run_id"]
-    panel_path = lb.ROOT / "outputs" / run_id / "pairwise.json"
-    alias_path = lb.ROOT / "outputs" / f"{run_id}-alias" / "pairwise.json"
-    if not (panel_path.exists() and alias_path.exists()):
-        pytest.skip("both graders' pairwise records are not on disk")
-    alias = {frozenset((c["a"], c["b"])): c
-             for c in json.loads(alias_path.read_text())["comparisons"]}
-    disputed = set()
-    for c in json.loads(panel_path.read_text())["comparisons"]:
-        hypothesis = c.get("hypothesis") or {}
-        if c.get("family") != "confirmatory" or hypothesis.get("reason") != "succession":
-            continue
-        other = alias[frozenset((c["a"], c["b"]))]
-        if (c["holm_p"] <= 0.05) != (other["holm_p"] <= 0.05):
-            disputed.add((hypothesis["prev"], hypothesis["curr"]))
-    assert set(lb.GRADER_SPLIT) == disputed
+    published = json.loads((lb.DOCS / lb.WORDMATCH_FILE).read_text())
+    assert published["run_id"] == run_id
+    assert {r["family"] for r in published["records"]} == {"confirmatory"}
+    panel = {frozenset((r["a"], r["b"])) for r in lb._pairwise_records(run_id)
+             if r.get("family") == "confirmatory"}
+    assert {frozenset((r["a"], r["b"])) for r in published["records"]} == panel
+    alias_path = lb.ROOT / "outputs" / f"{run_id}{lb.WORDMATCH_SUFFIX}" / "pairwise.json"
+    if not alias_path.exists():
+        pytest.skip("the word-match grader's run is not on disk (a public clone)")
+    assert published == lb.publishable_wordmatch(run_id)
 
 
 def test_board_surfaces_split_generations_but_history_does_not():
@@ -1357,7 +1397,7 @@ def test_non_significant_succession_states_the_gain_it_rules_out(monkeypatch):
     rec = {"a": "new-1", "b": "old-1", "delta": 0.02, "lo": -0.016, "hi": 0.054,
            "holm_p": 0.4, "n_items": 67, "winner": None}
     p = lb._generation_pairs([prev, curr], [prev], [rec])[0]
-    assert lb._verdict_call(p) == "△ slight upgrade"
+    assert lb._verdict_call(p) == "△ not separated, leans up"
     assert lb._bound_text(p) == "rules out a gain larger than 5.4"
     assert "rules out a gain larger than 5.4" in lb._card_note(p)
     monkeypatch.setattr(lb, "_pairwise_bundle",

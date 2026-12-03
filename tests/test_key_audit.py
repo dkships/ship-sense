@@ -671,8 +671,16 @@ def test_the_openai_judge_is_gpt_6_2_astra_from_the_next_key_review():
     99 first-read requests, caught 19 of the 20 planted keys as GPT-6 Astra did,
     returned no unreadable reply and cost less per request. Finished reviews keep
     the judges their own design files name."""
+    assert key_audit.JUDGES["openai"] == "gpt-6.2-astra"
+
+
+def test_the_google_judge_is_gemini_4_carbon_from_the_next_key_review():
+    """NEXT_VERSION 15b: Google answers Gemini 4 Argon's id with Gemini 4 Carbon from
+    December 15, 2026. On December 3 Carbon read the v4.10 review's 99 first-read
+    requests, caught all 20 planted keys as Argon did and returned no unreadable
+    reply. Finished reviews keep the judges their own design files name."""
     assert key_audit.JUDGES == {"anthropic": "claude-opus-5-5", "openai": "gpt-6.2-astra",
-                                "google": "gemini-4-argon"}
+                                "google": "gemini-4-carbon"}
 
 
 def test_judges_are_the_registered_batch_models():

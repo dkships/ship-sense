@@ -29,6 +29,7 @@ from . import (preview, preview_calibration as cal, preview_complete, preview_ga
                preview_run)
 from .preview import LABELS, Track
 from .preview_run import RunPaths, read_json
+from .preview_round2_report import RESOLVED_BASELINES_FILE
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_FILE = ROOT / "previews_round2.json"
@@ -352,13 +353,20 @@ def live(runs: Runs, names: list[str]) -> dict:
     cases = preview_run.run_cases(paths)
     dates = Counter(str(q["resolves_on"]) for c in cases for q in c.key["questions"])
     summary = read_json(paths.base / "resolved" / "summary.json", None)
-    resolved_scores = {}
+    resolved_scores, baselines, items = {}, {}, set()
     if summary and summary.get("resolved"):
         for n in names:
             graded = read_json(paths.base / "resolved" / f"{n}.json", None)
             if graded and graded["rows"]:
                 mean, lo, hi = preview_report.score_interval(graded["rows"], Track.FORECAST)
-                resolved_scores[n] = {"score": mean, "ci95_case": [lo, hi]}
+                resolved_scores[n] = {"score": mean, "ci95_case": [lo, hi],
+                                      "answers": len(graded["rows"])}
+                items.update(r["item"] for r in graded["rows"])
+        saved = read_json(paths.base / "resolved" / RESOLVED_BASELINES_FILE, None) or {}
+        for name, b in saved.items():
+            mean, lo, hi = preview_report.score_interval(b["rows"], Track.FORECAST)
+            baselines[name] = {"questions": len(b["rows"]), "score": mean, "ci95_case": [lo, hi]}
+    orgs = {c.id: c.key.get(r2.ORG_FIELD) for c in cases}
     saved = preview_run.load_scores(paths, names)
     per_model = len(cases) * preview_run.run_generations(paths)
     expected = per_model * len(names)
@@ -370,7 +378,10 @@ def live(runs: Runs, names: list[str]) -> dict:
             "resolve_on": dict(sorted(dates.items())),
             "resolved": (summary or {}).get("resolved", 0), "void": (summary or {}).get("void", 0),
             "read_dates": (summary or {}).get("read_dates", []),
-            "scores_on_resolved": resolved_scores}
+            "resolved_cases": len(items),
+            "resolved_organisations": len({orgs[i] for i in items}),
+            "scores_on_resolved": resolved_scores,
+            "baselines_on_resolved": baselines}
 
 
 def _utc_day(stamp: float) -> str:
@@ -390,6 +401,21 @@ def _after_result(runs: Runs, name: str) -> int:
         if _utc_day(raw.stat().st_mtime) >= first:
             count += len(read_json(raw, []))
     return count
+
+
+def _resolved_after(runs: Runs, name: str) -> tuple[int, int]:
+    """A model's scored answers on resolved live questions, and how many of them were
+    written on or after that question's own resolve date (file times, UTC)."""
+    paths = RunPaths(runs.live, Track.FORECAST)
+    graded = read_json(paths.base / "resolved" / f"{name}.json", None) or {"rows": []}
+    due = {(c.id, q["id"]): str(q["resolves_on"])
+           for c in preview_run.run_cases(paths) for q in c.key["questions"]}
+    after = 0
+    for row in graded["rows"]:
+        raw = paths.raw(name, row["item"])
+        if raw.exists() and _utc_day(raw.stat().st_mtime) >= due[(row["item"], row["sub"])]:
+            after += 1
+    return len(graded["rows"]), after
 
 
 # --- Models added after the round (lead ruling 2026-11-12) --------------------------------------
@@ -432,6 +458,7 @@ def added_later(runs: Runs, later: list[dict], partial: bool, late_cases: set[st
         saved = cc_scores.get(n)
         graded = bool(saved and saved["rows"])
         whole = live(runs, [n])
+        answers, after = _resolved_after(runs, n)
         out.append({
             "name": n, "label": m["label"], "provider": m["provider"], "answered": _answered(runs, n),
             "claimcheck": (_cc_model(saved, read_json(cc_paths.costs(n), {}) or {}, cc_cases, cc_orgs)
@@ -442,7 +469,8 @@ def added_later(runs: Runs, later: list[dict], partial: bool, late_cases: set[st
             "nobrief_difference": nobrief.get(n, {}),
             "live": {**{k: whole[k] for k in LIVE_COUNTS},
                      "answered_after_result": _after_result(runs, n),
-                     "score_on_resolved": whole["scores_on_resolved"].get(n)},
+                     "score_on_resolved": whole["scores_on_resolved"].get(n),
+                     "resolved_answers": answers, "resolved_answers_after_result": after},
         })
     return out
 

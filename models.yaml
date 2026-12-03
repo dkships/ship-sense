@@ -2157,8 +2157,12 @@ models:
                                  # maximum and "128K" was not confirmed as a number (128,000 or 131,072),
                                  # so the cap stays at 65,536
     timeout_s: 240               # per chunk when streaming; a hang cost 45 min at 900 non-streamed
-    batch_supported: false       # upload validator rejects glm-5.3 by name; control glm-5.1 passed; re-probed
-                                 # 2026-10-07: glm-5.3 still off the list (1210); glm-5.1 now needs ID verification (1000)
+    batch_supported: false       # upload validator rejected glm-5.3 by name (control glm-5.1 passed); re-probed
+                                 # 2026-10-07: glm-5.3 still off the list (1210); glm-5.1 now needs ID verification (1000).
+                                 # 2026-12-03: the validator now ACCEPTS glm-5.3 (it uploaded as the control on
+                                 # glm-5.4's probe). The flag stays false: src/batch.py has no zai branch and no
+                                 # Z.ai batch has been run end to end. Build and probe that branch before any run
+                                 # that sends GLM-5.3 a new case.
     price_verified: "2026-11-09"
     price_source: "https://docs.z.ai/guides/overview/pricing"
 

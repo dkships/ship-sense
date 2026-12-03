@@ -159,6 +159,79 @@ def test_live_scores_appear_only_on_resolved_questions(world, tmp_path):
     assert data["tracks"]["live"]["resolved"] == 1 and set(data["tracks"]["live"]["scores_on_resolved"]) == set(MODELS)
 
 
+def _resolve_first_live(world, tmp_path) -> dict:
+    runs, late, orgs, ledger, root = world
+    live = preview.load_cases(Track.FORECAST, CaseScope.ALL, root=root, folder=r2.LIVE_FOLDER)
+    res = tmp_path / "res.yaml"
+    res.write_text(yaml.safe_dump([{"case": live[0].id, "question": "q1", "value": 10,
+                                    "read_on": "2026-12-11", "read_by": "owner"}]))
+    preview_run.main(["resolve", "--track", "forecast", "--run-id", runs.live, "--resolutions", str(res)])
+    return pub.build(runs, late, orgs, ledger=ledger)
+
+
+def test_resolved_live_questions_publish_counts_and_naive_baselines(world, tmp_path):
+    live = _resolve_first_live(world, tmp_path)["tracks"]["live"]
+    assert live["resolved_cases"] == 1 and live["resolved_organisations"] == 1
+    base = live["baselines_on_resolved"]
+    assert set(base) == {"naive_last"} and base["naive_last"]["questions"] == 1
+    assert base["naive_last"]["score"] > 0 and len(base["naive_last"]["ci95_case"]) == 2
+
+
+def test_unresolved_live_questions_publish_no_baseline(world):
+    runs, late, orgs, ledger, _ = world
+    live = pub.build(runs, late, orgs, ledger=ledger)["tracks"]["live"]
+    assert live["baselines_on_resolved"] == {} and live["resolved_cases"] == 0
+    assert live["resolved_organisations"] == 0
+
+
+def test_page_and_readme_show_scores_on_resolved_live_questions(world, tmp_path, monkeypatch):
+    data = _resolve_first_live(world, tmp_path)
+    monkeypatch.setattr(lb, "availability", lambda: {})
+    html, md = lb._previews_r2_section(data), lb.render_previews_r2_md(data)
+    table = html.split('id="preview-live"', 1)[1]
+    for label in ("Mock (strong)", "Mock (weak)", lb.PREVIEW_R2_LIVE_BASELINES["naive_last"]):
+        assert escape(label) in table
+    summary = lb._r2_live_resolved_note(data)
+    assert summary and escape(summary) in html and summary in md
+    assert "1 organisation," in summary and "too few to order the models" in summary
+
+
+def test_no_resolved_live_question_means_no_live_table(world, monkeypatch):
+    runs, late, orgs, ledger, _ = world
+    data = pub.build(runs, late, orgs, ledger=ledger)
+    monkeypatch.setattr(lb, "availability", lambda: {})
+    assert 'id="preview-live"' not in lb._previews_r2_section(data)
+    assert lb._r2_live_resolved_note(data) == ""
+
+
+def test_a_score_from_answers_given_after_the_result_stays_out_of_the_range(world, tmp_path, monkeypatch):
+    # The range is a round-level figure; a model that answered once a result could
+    # exist is scored and marked on its own row, and never moves that figure.
+    data = _resolve_first_live(world, tmp_path)
+    before = lb._r2_live_resolved_note(data)
+    late = {"name": "mock-late", "label": "Mock (late)", "provider": "mock",
+            "live": {"score_on_resolved": {"score": 0.0001, "ci95_case": [0.0, 0.1]},
+                     "resolved_answers": 2, "resolved_answers_after_result": 2}}
+    with_late = {**data, "added_later": [late]}
+    assert lb._r2_live_resolved_note(with_late) == before
+    assert before.startswith("On the 1 resolved, in 1 case from 1 organisation, the 2 models that "
+                             "answered before any result existed score from ")
+    monkeypatch.setattr(lb, "availability", lambda: {})
+    table = lb._r2_live_block(with_late, {}, None)
+    assert "Mock (late)" in table and escape(lb.PREVIEW_R2_LIVE_AFTER_MARK) in table
+
+
+def test_a_later_models_resolved_answers_given_after_the_result_are_marked():
+    # Registered rule: "A live question it answers after the result exists is marked as such."
+    entry = {"name": "m", "label": "Mock (late)", "provider": "mock",
+             "live": {"score_on_resolved": {"score": 0.2, "ci95_case": [0.1, 0.3]},
+                      "resolved_answers": 8, "resolved_answers_after_result": 8}}
+    row = lb._r2_live_row(entry, entry["live"]["score_on_resolved"], {}, lb._r2_live_marks(entry))
+    assert escape(lb.PREVIEW_R2_LATER_MARK) in row and escape(lb.PREVIEW_R2_LIVE_AFTER_MARK) in row
+    early = {**entry, "live": {**entry["live"], "resolved_answers_after_result": 0}}
+    assert lb.PREVIEW_R2_LIVE_AFTER_MARK not in lb._r2_live_marks(early)
+
+
 # --- Privacy ------------------------------------------------------------------------------------
 def test_published_data_and_page_carry_no_case_content(world, monkeypatch, tmp_path):
     runs, late, orgs, ledger, root = world
@@ -421,7 +494,9 @@ def test_round_two_caption_names_the_board_it_ran_on():
         same = lb.render_previews_r2_md(data, data["board_version"])
         assert f"_{lb.PREVIEW_TABLE_CAPTION}_" in same
         html = lb._previews_r2_section(data, "v9.9")
-        assert html.count(f"In {data['board_version']}&#x27;s Ship Sense Score order") == 2
+        # One caption per table: the two tracks, and the live questions once any resolves.
+        tables = 3 if lb._r2_live_resolved_note(data) else 2
+        assert html.count(f"In {data['board_version']}&#x27;s Ship Sense Score order") == tables
     # Round one's tables keep the plain caption.
     assert f"_{lb.PREVIEW_TABLE_CAPTION}_" in lb.render_previews_md(lb.load_previews())
 
@@ -470,13 +545,15 @@ def test_rank_range_legend_example_is_not_a_board_range():
 
 
 def test_round_two_tables_open_on_demand_and_print_open():
-    """Both round-two tables sit in disclosures under the section's finding lines,
-    and print opens them where the browser allows it."""
+    """Every round-two table (the two tracks, and the live questions once any
+    resolves) sits in a disclosure under its finding line, and print opens them
+    where the browser allows it."""
     data = lb.load_previews_r2()
     if not data:
         pytest.skip("no round-two data in this tree")
     html = lb._previews_r2_section(data, data["board_version"])
-    assert html.count('<details class="gdetail pdetail">') == 2
+    tables = 3 if lb._r2_live_resolved_note(data) else 2
+    assert html.count('<details class="gdetail pdetail">') == tables
     for block in html.split('<div class="ptrack"')[1:]:
         assert block.index('class="pfinding"') < block.index("<details")
         opened = block.split("<details", 1)[1].split("</details>", 1)[0]

@@ -426,6 +426,18 @@ def baseline_rows(cases: list[PreviewCase]) -> dict[str, list[dict]]:
                 if hindsight["multiplier"] is not None:
                     out["hindsight"].append(preview_grade.forecast_row(case, q, 0, preview_gates.constant_forecast(
                         plan, hindsight["multiplier"], hindsight["factor"])))
+    out.update(naive_baseline_rows(cases))
+    return out
+
+
+def naive_baseline_rows(cases: list[PreviewCase]) -> dict[str, list[dict]]:
+    """Rows per naive median (the last value again, the run rate extended), each on
+    the questions that record one and have an actual."""
+    out = {name: [] for name in NAIVE_FIELDS}
+    for case in cases:
+        for q in case.key[QUESTIONS]:
+            if q.get("actual") is None:
+                continue
             for name in NAIVE_FIELDS:
                 if q.get(name) is not None:
                     out[name].append(preview_grade.forecast_row(case, q, 0, _naive_forecast(float(q[name]))))
