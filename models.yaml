@@ -2204,6 +2204,8 @@ models:
   # huggingface.co/zai-org on 2026-12-03 -> weights: pending, in the open-weight group
   # tagged "weights due" (David's 2026-10-12 ruling; the Kimi K3.1 Pro precedent,
   # which had a date). Flip to open + licence when they ship.
+  # No vendor date, so METHODOLOGY's weights-due rule (2026-12-03) closes the row 90
+  # days after release: remove `weights: pending` on 2027-02-21 if nothing has shipped.
   # stream + timeout_s 240: the glm-5.3 reason above. Z.ai's page warns that 5.4
   # "tends to get caught in overly long 'marathon thinking' loops".
   - name: glm-5.4
@@ -2355,6 +2357,8 @@ models:
   # licence named, nothing on huggingface.co/MiniMaxAI on 2026-12-03 -> weights:
   # pending, tagged "weights due" (David's 2026-10-12 ruling; GLM-5.4 the same day).
   # Flip to open + licence when they ship.
+  # No vendor date, so METHODOLOGY's weights-due rule (2026-12-03) closes the row 90
+  # days after release: remove `weights: pending` on 2027-03-03 if nothing has shipped.
   # max_tokens 65536, by rule 1: the sizing probe ran after the registration commit
   # (fe74276) and before any scored answer, on the five cases MiniMax M3 answered at
   # greatest length on the v4.10 board, at 131,072 so the peak was measured and not
