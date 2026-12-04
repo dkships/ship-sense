@@ -621,6 +621,9 @@ class OpenAICompatProvider(_SDKProvider):
 #      stripped here. `reasoning_split` would separate it server-side, but the
 #      harness sends exactly one request parameter (the output cap), so the
 #      split is done client-side instead.
+#      M4 (2026-12-03) cannot inline: its thinking always comes back on
+#      `reasoning_content`, with the answer alone in `content`. Both shapes are
+#      read, and each is handed back in later turns the way it arrived.
 #   2. No `response_format` at all on M3 (not even json_object), so nothing is
 #      sent and the JSON contract lives in the prompt.
 #   3. Errors can arrive as `base_resp.status_code != 0` on an HTTP 200, which
@@ -667,12 +670,13 @@ def _split_think(content: str) -> tuple[str | None, str]:
 
 
 def _minimax_history(messages: list[dict]) -> list[dict]:
-    """Re-inline each prior turn's thinking into its assistant `content`.
+    """Hand each prior turn's thinking back the way the model returned it.
 
-    MiniMax's multi-turn guidance for the OpenAI format is to pass back the
-    whole assistant message with its <think> block intact. run.py carries the
-    stripped block as `reasoning_content`; this puts it back in place and drops
-    the field MiniMax does not define.
+    MiniMax's multi-turn guidance is to pass back the whole assistant message.
+    M3 thinks inline: run.py carries the stripped <think> block as
+    `reasoning_content`, and this puts it back at the head of `content` and
+    drops the field. M4 returns thinking on `reasoning_content` itself ("must
+    be kept when passing the message back"), so there it stays on that field.
     """
     out = []
     for msg in messages:
@@ -681,7 +685,12 @@ def _minimax_history(messages: list[dict]) -> list[dict]:
             out.append(msg)
             continue
 
-        out.append({"role": "assistant", "content": think + (msg.get("content") or "")})
+        answer = msg.get("content") or ""
+        if not think.lstrip().startswith(_THINK_OPEN):
+            out.append({"role": "assistant", "content": answer, "reasoning_content": think})
+            continue
+
+        out.append({"role": "assistant", "content": think + answer})
     return out
 
 
@@ -699,7 +708,7 @@ def _minimax_status(resp: Any) -> tuple[int, str]:
 
 
 class MiniMaxProvider(_SDKProvider):
-    """MiniMax-M3 via its OpenAI-compatible endpoint; see the block above."""
+    """MiniMax M3 and M4 via the OpenAI-compatible endpoint; see the block above."""
 
     def __init__(self, cfg: dict[str, Any]):
         self.cfg = cfg
@@ -740,6 +749,8 @@ class MiniMaxProvider(_SDKProvider):
         ))
         choice = resp.choices[0]
         think, text = _split_think(choice.message.content or "")
+        # M4 returns its thinking on a field of its own; nothing was stripped.
+        separate = getattr(choice.message, "reasoning_content", None)
 
         # completion_tokens INCLUDES the thinking (total == prompt + completion)
         # and cached_tokens is a subset of prompt_tokens, so normalize_usage and
@@ -756,7 +767,7 @@ class MiniMaxProvider(_SDKProvider):
             cost_usd=estimate_cost_usd(self.cfg, usage, run_mode),
             # Nothing constrained the output; JSON comes from the prompt alone.
             structured_output=None,
-            reasoning_content=think,
+            reasoning_content=think or separate or None,
             thinking_stripped=think is not None,
         )
 

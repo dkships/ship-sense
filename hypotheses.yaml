@@ -805,4 +805,25 @@ versions:
         # models"), and its benchmark table is an ablation on a 30B model, not GLM-5.4.
         # No pair, by the rule used for Fable 5.2, Muse Ember, Carbon, Hydrogen, Qwen 4
         # Max, GPT-6.2 and Neon.
+        # Noted 2026-12-03, before MiniMax M4 answered any bank item: NO claim is registered
+        # for it. MiniMax's launch material (minimax.io/blog/m4, the platform docs and
+        # release notes, the github.com/MiniMax-AI/MiniMax-M4 README and its technical
+        # report) makes its general claims against classes, not models: "the most
+        # intelligent model we have ever trained", "M4 stands at the intelligence frontier
+        # of both Chinese and open-source models", "closely approaching frontier
+        # proprietary models and surpassing them in certain domains". The first is the
+        # MiniMax M3 -> MiniMax M4 succession, inferred from the labels and tested once,
+        # as its own family of one, at shipped defaults (M4 always thinks, at its default
+        # effort, max; M3 thinks adaptively and has no effort setting). Other labs' models
+        # are named in three places, none a general capability claim: one blog sentence
+        # on serving throughput ("3x the throughput of Kimi K3.1 deployed on NVIDIA's most
+        # advanced GB300"); a captioned chart and a captioned 30-benchmark table in the
+        # report (Kimi K3.1 Pro, DeepSeek-V4.1-Flash-1017, GLM-5.3, Claude Fable 5.2,
+        # Claude Opus 5.5, GPT-6.2 Sol, Gemini 4 Neon); and report prose that reads single
+        # rows of that table ("On Razavi-Bench, it exceeds Kimi K3.1 Pro by 9.5 points and
+        # GPT-6.2 Sol by 1.6 points"; "matching Claude Opus 5.5 at the displayed
+        # precision" on one benchmark). A model named only in a figure or on a named
+        # benchmark registers no pair (the GPT-6.2, Qwen 4 Max and GLM-5.4 notes above).
+        # No pair, by the rule used for Fable 5.2, Muse Ember, Carbon, Hydrogen, Qwen 4
+        # Max, GPT-6.2, Neon and GLM-5.4.
     exploratory: all_pairs

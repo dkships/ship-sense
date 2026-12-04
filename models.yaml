@@ -2310,6 +2310,76 @@ models:
     price_verified: "2026-11-09"
     price_source: "https://platform.minimax.io/docs/pricing/overview"
 
+  # MiniMax M4 — released 2026-12-03 per MiniMax's model release notes
+  # (platform.minimax.io/docs/release-notes/models: "Dec. 3, 2026 / MiniMax M4 / New
+  # Open-Weight Flagship"); GET /v1/models reports created 1796276720 = 2026-12-03
+  # 05:45 UTC. The announcement (minimax.io/blog/m4) carries a structured-data date
+  # of 2026-12-04T12:00Z, a day later and still in the future when read; the release
+  # notes' date is used, as for M3. On the pay-as-you-go price list from the launch
+  # ("M4 is available on the MiniMax API, M Plan, and MiniMax Code"), and this key
+  # was answered on 2026-12-03 22:34 UTC (notes/minimax-m4-2026-12-03/ping.out); it
+  # was added that day. No preview label, no dated snapshot id, no highspeed or
+  # smaller M4 tier (MiniMax-M3.1-Flash is an M3-line model and is not on the
+  # board). Sources: notes/minimax-m4-2026-12-03/SOURCES.md.
+  # SUCCESSOR OF minimax-m3, inferred from the labels ("MiniMax M4" parses to
+  # version 4 of the line "MiniMax M3" is version 3 of, and retires it once fully
+  # ranked). MiniMax never says "replaces": it says "the most intelligent model we
+  # have ever trained" and "New Open-Weight Flagship"; MiniMax-M3 "remain[s]
+  # available", now under "Legacy Models" on the price list, with no retirement
+  # date. The succession is its own family of one.
+  # NO CLAIM PAIR: see the note in hypotheses.yaml v4.10.
+  # SHIPPED DEFAULTS: thinking is always on ("Thinking cannot be turned off";
+  # `disabled` returns 400) and reasoning_effort defaults to `max` (low / medium /
+  # high / xhigh / max). Temperature is fixed at 1 and top_p at 0.95 ("any value
+  # passed has no effect"). The harness sends none of them. THE CONDITION DIFFERS
+  # FROM M3's: M3 thinks adaptively and has no effort setting.
+  # ADAPTER: the same MiniMaxProvider, with one difference measured before this
+  # entry (facts_probe.out, content-free): M4 returns its thinking on
+  # `reasoning_content` and the answer alone in `content` (reasoning_split cannot be
+  # set to false for M4), where M3 inlines a <think> block. The adapter records the
+  # field and, in a later Conviction turn, sends it back on that field (MiniMax:
+  # "must be kept when passing the message back"); a replay without it is also
+  # accepted. Usage has M3's shape: reasoning inside completion_tokens (36 = 31 + 5),
+  # cached inside prompt_tokens. No response_format in the schema, so the JSON
+  # contract is the prompt's, as on M3.
+  # LANE: LIVE. No batch endpoint in the docs; GET /v1/batches still answers 403
+  # "batch api is not available for this account (2119)" (batch_probe.out).
+  # PRICE: $0.80 in / $3.10 out / $0.05 cache read per million; one row, no context
+  # tier, no priority row, no promotion.
+  # LIMITS: 200 RPM / 10M TPM, one row shared with M3 and M3.1-Flash. --workers 8:
+  # eight parallel content-free calls all answered (workers_probe.out), and the
+  # sizing calls took about four minutes each.
+  # Weights promised, not shipped: "we will continue to open-source the model
+  # weights. We hope to complete this within the next few weeks." (blog); "We will
+  # release the weights soon." (github.com/MiniMax-AI/MiniMax-M4). No date, no
+  # licence named, nothing on huggingface.co/MiniMaxAI on 2026-12-03 -> weights:
+  # pending, tagged "weights due" (David's 2026-10-12 ruling; GLM-5.4 the same day).
+  # Flip to open + licence when they ship.
+  # max_tokens 65536, by rule 1: the sizing probe ran after the registration commit
+  # (fe74276) and before any scored answer, on the five cases MiniMax M3 answered at
+  # greatest length on the v4.10 board, at 131,072 so the peak was measured and not
+  # clipped. Peak 33,019 output tokens (all five finished "stop" and parsed) = 101%
+  # of 32,768 and 50% of 65,536, the smallest step with the peak at or under 70%.
+  # The same cap as M3's. Vendor: recommended 131072, maximum 262144.
+  - name: minimax-m4
+    provider: minimax
+    id: MiniMax-M4
+    weights: pending             # minimax.io/blog/m4: "We hope to complete this within the next few weeks"
+    weights_license: "Not yet named; no release date given"
+    base_url: https://api.minimax.io/v1
+    label: "MiniMax M4"
+    released: "2026-12-03"       # platform.minimax.io/docs/release-notes/models
+    price_in: 0.8                # one row, no tiers, not introductory
+    price_out: 3.1
+    price_cached_in: 0.05        # cache read; cached is a subset of prompt_tokens (probe-verified)
+    api: chat_completions
+    structured_outputs: false    # no response_format in either schema; prompt-level JSON
+    max_tokens: 65536            # rule 1 sizing probe, 2026-12-03: peak 33,019 = 50%
+    timeout_s: 900
+    batch_supported: false       # docs: none; /v1/batches 403 code 2119 for this account, 2026-12-03
+    price_verified: "2026-12-03"
+    price_source: "https://platform.minimax.io/docs/pricing/overview"
+
   # Mistral Medium 3.5 — 11th lab, added to v4.0 on 2026-09-22 (David's call).
   # The flagship: docs.mistral.ai models overview calls it "frontier-class".
   # Mistral Large 3 (mistral-large-2512, Dec 2025, MoE 675B/41B active) IS on

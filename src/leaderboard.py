@@ -4998,10 +4998,14 @@ PREVIEW_R2_LIVE = ("{questions} live questions in {cases} cases were asked on No
                    "{last}, and each model's score appears as they do. {resolved} have "
                    "resolved so far.")
 # A later model's live answers given once a result in their case could exist (the
-# registered rule: such an answer "is marked as such"). One sentence per model.
+# registered rule: such an answer "is marked as such"). One sentence per model, or
+# one for every model with the same count.
 PREVIEW_R2_LIVE_LATE = ("{label} gave {n} of its {total} live answers on or after the first "
                         "day a question in their case resolves, when a result could already "
                         "exist.")
+PREVIEW_R2_LIVE_LATE_MANY = ("{labels} each gave {n} of their {total} live answers on or after "
+                             "the first day a question in their case resolves, when a result "
+                             "could already exist.")
 # Once a live question has resolved: one sentence with the range and the naive
 # forecasts, and a table of each model's score. Its intervals resample cases, since
 # resolved questions can all come from one organisation.
@@ -5034,7 +5038,8 @@ PREVIEW_R2_GONE_MARK = "no longer current"
 PREVIEW_R2_GONE_MD = "_(no longer current)_"
 PREVIEW_R2_SLOTS = ("PREVIEW_R2_LEDE", "PREVIEW_R2_CC_CAN", "PREVIEW_R2_CC_CANNOT",
                     "PREVIEW_R2_FC_CAN", "PREVIEW_R2_FC_CANNOT", "PREVIEW_R2_LIVE",
-                    "PREVIEW_R2_LIVE_LATE", "PREVIEW_R2_LIVE_RESOLVED",
+                    "PREVIEW_R2_LIVE_LATE", "PREVIEW_R2_LIVE_LATE_MANY",
+                    "PREVIEW_R2_LIVE_RESOLVED",
                     "PREVIEW_R2_LIVE_BASELINE_SCORE", "PREVIEW_R2_LIVE_TITLE",
                     "PREVIEW_R2_LIVE_META", "PREVIEW_R2_LIVE_AFTER_MARK",
                     "PREVIEW_R2_LIVE_BASELINE_MARK",
@@ -5062,14 +5067,22 @@ def _r2_later_note(data: dict) -> str:
 
 def _r2_late_live_note(data: dict) -> str:
     """The mark for live answers a later model gave after a result could exist."""
-    notes = []
+    # Group the models by (late answers, answers collected), in first-seen order.
+    groups: dict[tuple[int, int], list[str]] = {}
     for m in data.get("added_later") or []:
         live = m.get("live") or {}
         late = live.get("answered_after_result", 0)
         if not late:
             continue
-        notes.append(PREVIEW_R2_LIVE_LATE.format(label=m["label"], n=late,
-                                                 total=live["answers_collected"]))
+        groups.setdefault((late, live["answers_collected"]), []).append(m["label"])
+
+    notes = []
+    for (late, total), labels in groups.items():
+        if len(labels) == 1:
+            notes.append(PREVIEW_R2_LIVE_LATE.format(label=labels[0], n=late, total=total))
+            continue
+        notes.append(PREVIEW_R2_LIVE_LATE_MANY.format(labels=_join_labels(labels), n=late,
+                                                      total=total))
     return " ".join(notes)
 
 
