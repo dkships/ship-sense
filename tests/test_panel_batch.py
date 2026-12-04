@@ -229,7 +229,7 @@ def test_submit_fetch_freeze_writes_frozen_verdicts(tmp_path, monkeypatch):
     assert entry["votes"]["single"] == {"anthropic": True, "openai": True, "google": True}
     assert entry["votes"]["window"] == {"anthropic": False, "openai": False, "google": False}
     assert entry["evidence"]["single"]["openai"] == "one seller"
-    assert entry["resolved"]["google"] == "gemini-4-argon"
+    assert entry["resolved"]["google"] == "gemini-4-neon"
     assert frozen["summary"]["unreadable"] == {lab: 0 for lab in panel_grade.REVIEWER_LABS}
     with pytest.raises(FileExistsError):
         panel_batch.freeze(phase)

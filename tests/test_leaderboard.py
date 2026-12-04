@@ -520,12 +520,16 @@ def test_board_marks_an_introductory_price_and_names_the_step_up(monkeypatch):
     monkeypatch.setattr(lb, "_display_registry", lambda: registry)
     monkeypatch.setattr(loader, "model_meta", lambda: meta)
     run = lb.load_ledger()["runs"][-1]
-    row = next(m for m in lb._repriced(run["models"]) if m["name"] == "gemini-4-argon")
+    # From v4.11 (run December 3) the ledger row carries the stepped-up price, so the
+    # launch-window price goes back on the row as well as in the registry.
+    models = [dict(m, price_in=2, price_out=10) if m["name"] == "gemini-4-argon" else m
+              for m in run["models"]]
+    row = next(m for m in lb._repriced(models) if m["name"] == "gemini-4-argon")
     assert row["price_next"] == {"from": "2026-12-01", "price_in": 4, "price_out": 20}
     assert lb._price_md(row) == "$2 / $10 ‡"
     assert "&Dagger;" in lb._price_cell(row)
 
-    sol = next(m for m in lb._repriced(run["models"]) if m["name"] == "gpt-6.1-sol")
+    sol = next(m for m in lb._repriced(models) if m["name"] == "gpt-6.1-sol")
     assert "price_next" not in sol and "‡" not in lb._price_md(sol)
 
 
@@ -974,6 +978,23 @@ def test_a_registered_succession_shows_both_graders():
     assert "On 1 of 1 the two graders reach different verdicts." in note
 
 
+def test_a_verdict_changed_by_the_reviewer_is_marked_beside_the_row():
+    """NEXT_VERSION §16i: a registered verdict that changed between v4.10 and v4.11 is
+    marked "changed with the Google reviewer (v4.11)" with the earlier verdict beside
+    it. The generations table states the verdict, so its note carries the mark, on
+    the page and in the README; a pair it does not concern gets no such sentence."""
+    p = _wordmatch(_registered_downgrade(), -0.019, -0.040, 0.001, 0.07)
+    assert "changed with the Google reviewer" not in lb._grader_note([p])
+    luna = dict(p, prev=dict(p["prev"], name="gpt-5.6-luna"), curr=dict(p["curr"], name="gpt-6-luna"))
+    note = lb._grader_note([luna])
+    change = lb.VERDICT_CHANGED[("gpt-5.6-luna", "gpt-6-luna")]
+    assert change in note and "changed with the Google reviewer (v4.11)" in change
+    assert "not separated on v4.10" in change and "15 checks" in change
+    assert "correct" not in change.lower()
+    assert escape(note) in lb._grader_note_html([luna])
+    assert note in "\n".join(lb._generations_markdown([luna]))
+
+
 def test_graders_that_agree_are_shown_and_counted_as_agreeing():
     p = _wordmatch(_registered_downgrade(), -0.031, -0.055, -0.008, 0.01)
     assert not lb._grader_split(p)
@@ -1075,9 +1096,10 @@ def test_page_keeps_version_notes_out_of_the_hero():
 
 def test_hero_says_who_built_it_and_who_ranks_first():
     """The hero's trust line cannot stand alone: the lead agent is the model
-    ranked first, and the hero says so in one sentence that points to the
+    with the top score, and the hero says so in one sentence that points to the
     limits. HERO_DISCLOSURE is version copy, so the model it names must be the
-    ledger's current first."""
+    ledger's current top score. From v4.11 no model's rank range is 1 to 1, so
+    the line says "top score", not "ranked first" (NEXT_VERSION §9d)."""
     ledger = lb.load_ledger(lb.LEDGER)
     html = lb.render_html(ledger)
     hero = html[html.index('<header class="hero">'):html.index("</header>")]
@@ -1087,17 +1109,19 @@ def test_hero_says_who_built_it_and_who_ranks_first():
     current = [m for m in run["models"] if not m["is_baseline"] and not m.get("superseded_by")
                and not m.get("replaced_by")]
     first = max(current, key=lambda m: m["score"]["value"])
-    assert f'{first["label"]}, the model ranked first' in lb.HERO_DISCLOSURE
+    assert f'{first["label"]}, the model with the top score' in lb.HERO_DISCLOSURE
+    assert "ranked first" not in lb.HERO_DISCLOSURE.split("v4.10")[0]
 
 
 def test_key_review_judges_named_and_ranks_dated():
     """v4.10's key-review judges were the models ranked second to fourth at
     v4.10's release (November 14), not on the board as it stands: later adds
-    can move them. So both version-copy slots name the three judges and date
-    that ranking instead of stating it in the present tense."""
+    can move them. So the hero names the three judges and dates that ranking
+    instead of stating it in the present tense. (Through v4.10 the version note
+    carried the same sentence; from v4.11 that slot describes v4.11.)"""
     judges = ("Claude Opus 5.5", "GPT-6 Astra", "Gemini 4 Argon")
     dated = "ranked second to fourth when v4.10 was released"
-    for slot in (lb.HERO_DISCLOSURE, lb.VERSION_CHANGE_NOTE):
+    for slot in (lb.HERO_DISCLOSURE,):
         for judge in judges:
             assert judge in slot
         assert dated in slot
@@ -2217,8 +2241,10 @@ def test_version_change_note_quotes_the_ledger_fall_range():
     note = lb.VERSION_CHANGE_NOTE.replace("\u2212", "-")
     assert quoted in note
     assert f"What changed in {latest['version']}" in lb.VERSION_CHANGE_NOTE
-    for doc in ("CORRECTIONS.md", "RELEASES.md"):
-        assert f'{lb.REPO_URL}/blob/main/{doc}"' in lb.VERSION_CHANGE_NOTE
+    # v4.11 changes a reviewer and corrects no published result, so its note points to
+    # FINDINGS where earlier notes pointed to CORRECTIONS (NEXT_VERSION §17d).
+    for doc in ("FINDINGS.md", "RELEASES.md"):
+        assert f'{lb.REPO_URL}/blob/main/{doc}' in lb.VERSION_CHANGE_NOTE
 
 
 def test_honesty_card_targets_missed_caveats():

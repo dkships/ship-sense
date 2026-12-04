@@ -3425,6 +3425,17 @@ GRADER_NOTE = ("A verdict here is the reviewer panel's, the board's grader. {n} 
 GRADER_NOTE_SAME = "On every one the two graders reach the same verdict."
 GRADER_NOTE_SPLIT = "On {k} of {n} the two graders reach different verdicts."
 WORDMATCH_LABEL = "word-match grader"
+# A registered verdict that changed with a version's reviewer (NEXT_VERSION §16i),
+# keyed by (predecessor, successor). Version copy: the earlier verdict is printed
+# beside the current one, and the change is never called a correction.
+VERDICT_CHANGED = {
+    ("gpt-5.6-luna", "gpt-6-luna"): (
+        "One verdict here changed with the Google reviewer (v4.11): GPT-6 Luna over "
+        "GPT-5.6 Luna was not separated on v4.10 (+2.8 [+0.1, +5.4], Holm p 0.12) and is "
+        "a decisive upgrade on v4.11 (+3.6 [+0.9, +6.3], Holm p 0.029). The change rests "
+        "on 15 checks that fell back to the word-match grader: with those at their v4.10 "
+        "credit the pair is not separated (+3.0 [+0.3, +5.6], Holm p 0.083, exploratory)."),
+}
 
 
 def _grader_split(p: dict) -> bool:
@@ -3450,7 +3461,11 @@ def _grader_note(pairs: list[dict]) -> str:
         return ""
     split = sum(_grader_split(p) for p in shown)
     agree = GRADER_NOTE_SPLIT.format(k=split, n=len(shown)) if split else GRADER_NOTE_SAME
-    return GRADER_NOTE.format(n=len(shown), agree=agree)
+    note = GRADER_NOTE.format(n=len(shown), agree=agree)
+
+    # §16i: a verdict the version's reviewer changed is marked where it is stated.
+    changed = [VERDICT_CHANGED.get((p["prev"]["name"], p["curr"]["name"])) for p in shown]
+    return " ".join([note] + [c for c in changed if c])
 
 
 def _grader_note_html(pairs: list[dict]) -> str:
@@ -3757,8 +3772,8 @@ _PROG_ROLE_NOTE = ("lab-colored marks set a new best on their panel; gray marks 
 # Copy slots above the four panels, one constant each so a copy change touches
 # no code: the chart's one-line takeaway (placeholder until the copy pass) and
 # the unit its vertical scale is read in.
-PROGRESS_TAKEAWAY = ("Among models still callable, the best score by release date rose from 52.7 "
-                     "(GPT-4o mini, July 2024) to 96.6 (Claude Fable 5.2, November 2026). Before "
+PROGRESS_TAKEAWAY = ("Among models still callable, the best score by release date rose from 52.0 "
+                     "(GPT-4o mini, July 2024) to 96.3 (Claude Fable 5.2, November 2026). Before "
                      "late September 2025 every plotted model is OpenAI's, and a running best rises "
                      "and flattens on its own, so the shape shows neither a speed-up nor a "
                      "slowdown.")
@@ -4498,21 +4513,24 @@ RANK_RANGE_EXAMPLE = "2–5 means anywhere from second to fifth"
 # What the current version changed, under the hero. Version copy, like
 # PROGRESS_TAKEAWAY: the fall range is checked against the ledger by a test.
 VERSION_CHANGE_NOTE = (
-    "<b>What changed in v4.10.</b> No model was asked anything. Three judges, Claude Opus 5.5, "
-    "GPT-6 Astra and Gemini 4 Argon, the models ranked second to fourth when v4.10 was "
-    "released, reviewed 79 existing keys, and 8 checks changed, every one "
-    "from the screen for checks the top models fail. They are disagreements between a key "
-    "and top models, not verified corrections. Current models rose, by 0.08 to 0.83 points. "
-    "Claude Fable 5.2's claim over Claude Opus 5.5 holds under the panel, not under the "
-    "word-match grader, and Gemini 4 Argon's rank range now reaches first. The rules were "
-    "written by the lead agent, Claude Fable 5.2, the model ranked first. Details in "
+    "<b>What changed in v4.11.</b> No model was asked anything. Gemini 4 Neon replaced "
+    "Gemini 4 Argon as the Google reviewer on the Honesty panel, because from December 15 "
+    "Google answers requests to Argon's id with a different model. Neon read every landmine "
+    "check again and gives credit less often than Argon did. Current models fell, by 0.14 "
+    "to 0.61 points. Claude Fable 5.2 still has the top score, but its rank range "
+    "widened from 1 to 1–3, so the board no longer names one model first: four could "
+    "rank first. Two pairs of neighbours swapped places, and one of the 24 registered "
+    "comparisons changed its verdict. Neon did not pass the panel's mark for naming known "
+    "problems as first registered. It passed a lower mark, set after two of its reads had "
+    "been seen by the lead agent, Claude Fable 5.2, the model with the top score. "
+    "Details in "
     f'<a href="{REPO_URL}/blob/main/RELEASES.md">RELEASES</a> and '
-    f'<a href="{REPO_URL}/blob/main/CORRECTIONS.md">CORRECTIONS</a>.')
+    f'<a href="{REPO_URL}/blob/main/FINDINGS.md#what-v411-changed">FINDINGS</a>.')
 
 # The hero's one-line disclosure, under the byline. Version copy, like
 # VERSION_CHANGE_NOTE: a test holds the model it names to the ledger's first.
 HERO_DISCLOSURE = (
-    "Built mostly by AI agents led by Claude Fable 5.2, the model ranked first. "
+    "Built mostly by AI agents led by Claude Fable 5.2, the model with the top score. "
     "v4.10's key changes were judged by Claude Opus 5.5, GPT-6 Astra and Gemini 4 Argon, "
     "the models ranked second to fourth when v4.10 was released: see "
     '<a href="#limits">the limits</a>.')
@@ -5615,7 +5633,7 @@ does not prove that no provider has seen similar work. When a case's answer beco
 leaves the headline score at the next version and is reported separately as part of the exposed
 set, unless removing it would make the test too easy to game.</p>
 <div class="tablewrap"><table class="hist">
-<thead><tr><th>Version</th><th>Run</th><th>Models</th><th>Bank</th><th>#1 (score)</th><th>Bank fingerprint</th><th>What changed</th></tr></thead>
+<thead><tr><th>Version</th><th>Run</th><th>Models</th><th>Bank</th><th>Top score</th><th>Bank fingerprint</th><th>What changed</th></tr></thead>
 <tbody>{history}</tbody>
 </table></div>
 </section>
@@ -6561,7 +6579,7 @@ def _history_markdown(runs: list[dict]) -> str:
              "Every official run since the first board, newest first. The bank "
              "grows and the grading tightens over time, so scores are only "
              "comparable within a version; the last column marks each boundary.", "",
-             "| Version | Run | Bank | Models | #1 (score) | Floor | What changed |",
+             "| Version | Run | Bank | Models | Top score | Floor | What changed |",
              "|---|---|---|---|---|---|---|"]
     for run in reversed(runs):
         eligible = _eligible_rows(rank_with_ties(run["models"]))
