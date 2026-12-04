@@ -67,7 +67,7 @@ from src.panel_grade import Phase, Pool  # noqa: E402
 
 OUT = ROOT / "outputs"
 SEAT = "google"
-MODEL = "gemini-4-neon"                 # the candidate; not seated (16k)
+MODEL = "gemini-4-neon"                 # named here since the stop of 16k; seated by 17f
 OLD_MODEL = "gemini-4-argon"
 CONSTANTS_NAME = "v4.7"                 # section 9c's constants, used by v4.7 to v4.10
 SEAT_DIR = "seat-google"
@@ -92,7 +92,7 @@ BOARD_SOURCES = ("2026-11-13-v4.10", "2026-11-16-qwen4", "2026-11-17-gpt62", "20
                  "2026-12-03-glm54", "2026-12-03-minimax-m4")
 OTHER_SEATS = tuple(lab for lab in panel_grade.REVIEWER_LABS if lab != SEAT)
 
-CEILING_USD = 250.0                 # 16h: the run stops here
+CEILING_USD = 270.0                 # 16h: the run stops here ($250 as registered; raised by the owner 2026-12-04)
 UPPER_PER_REQUEST_USD = 0.03        # a part's upper estimate: 1.5 x the planned $0.0201 a request
 ALLOWED_CONFIG = {"max_output_tokens", "response_mime_type", "response_schema"}
 FORBIDDEN = ("temperature", "top_p", "top_k", "thinking_config", "thinkingConfig", "thinking_level",
@@ -355,18 +355,26 @@ def _credit_refusal(exc: Exception) -> bool:
     return code == 429 and any(w in text for w in ("quota", "billing", "credit", "prepay", "balance"))
 
 
+WAVE = {"parts": None}              # --max-parts: send at most this many parts in one call
+
+
 def submit(what: str, run_id: str | None) -> int:
     """Submit every unsubmitted part of the latest round. A part that would take the run
     past the ceiling is not sent. A refusal for credit or quota stops this command: the
-    part created no job and is sent again, unchanged, by a later call. Not a loop."""
+    part created no job and is sent again, unchanged, by a later call. Not a loop.
+    With --max-parts the call stops after that many parts, so a long read can be sent in
+    waves while the prepaid credit is watched; the parts and their bytes are unchanged."""
     client = batch._gemini_client()
-    left = 0
+    left, sent = 0, 0
     for target, _ in targets(what, run_id):
         if (target / panel_grade.VERDICTS_FILE).exists():
             continue
         log = target / SEAT_DIR / "submit.log"
         for part in _parts(_rounds(target)[-1]):
             if (part / "gemini-batch.json").exists():
+                continue
+            if WAVE["parts"] is not None and sent >= WAVE["parts"]:
+                left += 1
                 continue
             manifest_path = part / panel_batch.MANIFEST_FILE
             n = len(_read(manifest_path)["qids"])
@@ -403,6 +411,7 @@ def submit(what: str, run_id: str | None) -> int:
             with log.open("a") as fh:
                 fh.write(f"{meta['submitted']} {_rel(part)} {MODEL} -> {meta['job_name']}\n")
             print(_rel(part), n, "requests ->", meta["job_name"])
+            sent += 1
     return left
 
 
@@ -791,7 +800,9 @@ def main() -> int:
     ap.add_argument("verb")
     ap.add_argument("what", nargs="?", choices=("val", "board", "reads"))
     ap.add_argument("--run-id")
+    ap.add_argument("--max-parts", type=int, help="submit: send at most this many parts now")
     args = ap.parse_args()
+    WAVE["parts"] = args.max_parts
     simple = {"report-val": report_val, "report-reads": report_reads, "anchor-prepare": anchor_prepare, "anchor-retry": anchor_retry,
               "anchor-report": anchor_report, "probe": probe, "delete": delete}
     if args.verb in simple:

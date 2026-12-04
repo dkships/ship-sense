@@ -45,7 +45,7 @@ def _blocks() -> list[str]:
 
 def test_newest_block_carries_the_previous_registered_pairs():
     *_, previous, newest = _blocks()
-    assert newest == "v4.10"
+    assert (previous, newest) == ("v4.10", "v4.11")
     old, new = pairwise.load_families(previous), pairwise.load_families(newest)
     for field in ("successions", "claims", "exploratory", "exploratory_only"):
         assert new[field] == old[field], field

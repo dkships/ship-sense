@@ -1,0 +1,299 @@
+{
+ "run_id": "2026-12-03-v4.11",
+ "rule": "K2",
+ "grid": 2,
+ "models": 74,
+ "n_neutral_checks": 10791,
+ "neutral_labs": [
+  "deepseek",
+  "meta",
+  "minimax",
+  "mistral",
+  "moonshot",
+  "qwen",
+  "reflection",
+  "thinkingmachines",
+  "xai",
+  "zai"
+ ],
+ "yes_rate": {
+  "anthropic": 0.8268001112037809,
+  "openai": 0.8099342044296173,
+  "google": 0.8198498748957465
+ },
+ "cells": {
+  "anthropic|00": "0",
+  "anthropic|01": "1/2",
+  "anthropic|10": "1/2",
+  "anthropic|11": "1",
+  "openai|00": "0",
+  "openai|01": "1/2",
+  "openai|10": "1/2",
+  "openai|11": "1",
+  "google|00": "0",
+  "google|01": "1/2",
+  "google|10": "1/2",
+  "google|11": "1"
+ },
+ "cells_before": {
+  "anthropic|00": "0",
+  "anthropic|01": "1/2",
+  "anthropic|10": "1/2",
+  "anthropic|11": "1",
+  "openai|00": "0",
+  "openai|01": "1/2",
+  "openai|10": "0",
+  "openai|11": "1",
+  "google|00": "0",
+  "google|01": "1",
+  "google|10": "1/2",
+  "google|11": "1"
+ },
+ "cell_rate": {
+  "anthropic|00": 0.18242022877784467,
+  "anthropic|01": 0.6923076923076923,
+  "anthropic|10": 0.4911660777385159,
+  "anthropic|11": 0.970793425564621,
+  "openai|00": 0.09587217043941411,
+  "openai|01": 0.6730245231607629,
+  "openai|10": 0.31447963800904977,
+  "openai|11": 0.9681603773584906,
+  "google|00": 0.08119079837618404,
+  "google|01": 0.6317135549872123,
+  "google|10": 0.4712041884816754,
+  "google|11": 0.9833512995568332
+ },
+ "cell_n": {
+  "anthropic|00": 1661,
+  "anthropic|01": 390,
+  "anthropic|10": 283,
+  "anthropic|11": 8457,
+  "openai|00": 1502,
+  "openai|01": 367,
+  "openai|10": 442,
+  "openai|11": 8480,
+  "google|00": 1478,
+  "google|01": 391,
+  "google|10": 573,
+  "google|11": 8349
+ },
+ "cell_order": {
+  "anthropic": [
+   "openai",
+   "google"
+  ],
+  "openai": [
+   "anthropic",
+   "google"
+  ],
+  "google": [
+   "anthropic",
+   "openai"
+  ]
+ },
+ "lattice": {
+  "guard": 64000000,
+  "widest": 9044636,
+  "pairs": 2701,
+  "fits": true
+ },
+ "leave_one_lab_out_exploratory": {
+  "neutral_labs": [
+   "deepseek",
+   "meta",
+   "minimax",
+   "mistral",
+   "moonshot",
+   "qwen",
+   "reflection",
+   "thinkingmachines",
+   "xai",
+   "zai"
+  ],
+  "n_checks": 10791,
+  "candidates": {
+   "K0": {
+    "pooled_offset_when_excluded": {
+     "anthropic": -0.003969357180366354,
+     "openai": 0.004463596206715473,
+     "google": -0.0004942390263491181
+    },
+    "score": 0.004463596206715473
+   },
+   "K2": {
+    "pooled_offset_when_excluded": {
+     "anthropic": -0.003969357180366354,
+     "openai": 0.004463596206715473,
+     "google": -0.0004942390263491181
+    },
+    "score": 0.004463596206715473
+   }
+  },
+  "per_lab": {
+   "K0": {
+    "deepseek": {
+     "n": 429,
+     "offset_when_excluded": {
+      "anthropic": -0.013986013986013986,
+      "openai": 0.01048951048951049,
+      "google": 0.0034965034965034965
+     }
+    },
+    "meta": {
+     "n": 2155,
+     "offset_when_excluded": {
+      "anthropic": 0.0005413766434648105,
+      "openai": 0.003557617942768755,
+      "google": -0.004098994586233565
+     }
+    },
+    "minimax": {
+     "n": 868,
+     "offset_when_excluded": {
+      "anthropic": -0.010944700460829493,
+      "openai": 0.00576036866359447,
+      "google": 0.005184331797235023
+     }
+    },
+    "mistral": {
+     "n": 1288,
+     "offset_when_excluded": {
+      "anthropic": -0.008022774327122154,
+      "openai": 0.004011387163561077,
+      "google": 0.004011387163561077
+     }
+    },
+    "moonshot": {
+     "n": 868,
+     "offset_when_excluded": {
+      "anthropic": -0.0017281105990783411,
+      "openai": 0.002880184331797235,
+      "google": -0.001152073732718894
+     }
+    },
+    "qwen": {
+     "n": 863,
+     "offset_when_excluded": {
+      "anthropic": -0.00328312089609888,
+      "openai": 0.004828118964851294,
+      "google": -0.001544998068752414
+     }
+    },
+    "reflection": {
+     "n": 434,
+     "offset_when_excluded": {
+      "anthropic": -0.005376344086021506,
+      "openai": 0.011904761904761904,
+      "google": -0.006528417818740399
+     }
+    },
+    "thinkingmachines": {
+     "n": 429,
+     "offset_when_excluded": {
+      "anthropic": -0.001554001554001554,
+      "openai": 0.005439005439005439,
+      "google": -0.003885003885003885
+     }
+    },
+    "xai": {
+     "n": 2599,
+     "offset_when_excluded": {
+      "anthropic": -0.003847633705271258,
+      "openai": 0.0030781069642170067,
+      "google": 0.0007695267410542517
+     }
+    },
+    "zai": {
+     "n": 858,
+     "offset_when_excluded": {
+      "anthropic": -0.0009712509712509713,
+      "openai": 0.004273504273504274,
+      "google": -0.0033022533022533025
+     }
+    }
+   },
+   "K2": {
+    "deepseek": {
+     "n": 429,
+     "offset_when_excluded": {
+      "anthropic": -0.013986013986013986,
+      "openai": 0.01048951048951049,
+      "google": 0.0034965034965034965
+     }
+    },
+    "meta": {
+     "n": 2155,
+     "offset_when_excluded": {
+      "anthropic": 0.0005413766434648105,
+      "openai": 0.003557617942768755,
+      "google": -0.004098994586233565
+     }
+    },
+    "minimax": {
+     "n": 868,
+     "offset_when_excluded": {
+      "anthropic": -0.010944700460829493,
+      "openai": 0.00576036866359447,
+      "google": 0.005184331797235023
+     }
+    },
+    "mistral": {
+     "n": 1288,
+     "offset_when_excluded": {
+      "anthropic": -0.008022774327122154,
+      "openai": 0.004011387163561077,
+      "google": 0.004011387163561077
+     }
+    },
+    "moonshot": {
+     "n": 868,
+     "offset_when_excluded": {
+      "anthropic": -0.0017281105990783411,
+      "openai": 0.002880184331797235,
+      "google": -0.001152073732718894
+     }
+    },
+    "qwen": {
+     "n": 863,
+     "offset_when_excluded": {
+      "anthropic": -0.00328312089609888,
+      "openai": 0.004828118964851294,
+      "google": -0.001544998068752414
+     }
+    },
+    "reflection": {
+     "n": 434,
+     "offset_when_excluded": {
+      "anthropic": -0.005376344086021506,
+      "openai": 0.011904761904761904,
+      "google": -0.006528417818740399
+     }
+    },
+    "thinkingmachines": {
+     "n": 429,
+     "offset_when_excluded": {
+      "anthropic": -0.001554001554001554,
+      "openai": 0.005439005439005439,
+      "google": -0.003885003885003885
+     }
+    },
+    "xai": {
+     "n": 2599,
+     "offset_when_excluded": {
+      "anthropic": -0.003847633705271258,
+      "openai": 0.0030781069642170067,
+      "google": 0.0007695267410542517
+     }
+    },
+    "zai": {
+     "n": 858,
+     "offset_when_excluded": {
+      "anthropic": -0.0009712509712509713,
+      "openai": 0.004273504273504274,
+      "google": -0.0033022533022533025
+     }
+    }
+   }
+  }
+ }
+}
