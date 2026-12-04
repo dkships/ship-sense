@@ -178,3 +178,127 @@ def test_lab_groups_shift_bar_catches_a_tilted_small_pool():
     assert decision["small_vs_mid"]["agreement_pass"]
     assert not decision["small_vs_mid"]["groups"]["anthropic"]["pass"]
     assert decision["adopted"] == "mid"
+
+
+# --- v4.11 (NEXT_VERSION §16b, §16c): the Google seat's registered read ------------------
+from fractions import Fraction  # noqa: E402
+
+STOP, RESTATED, REGISTERED = (panel_validate.SeatOutcome.STOP, panel_validate.SeatOutcome.RESTATED,
+                              panel_validate.SeatOutcome.REGISTERED)
+
+
+@pytest.mark.parametrize("named,pooled,other_failed,expected", [
+    (79, Fraction(520, 540), [], STOP),            # 79 of 90: a stop, no slack
+    (80, Fraction(505, 540), [], STOP),            # pooled 0.9352, below 0.9370
+    (80, Fraction(506, 540), [], RESTATED),        # December 3's figures exactly
+    (81, Fraction(512, 540), [], RESTATED),        # 0.90 named, pooled 0.9481: not the registered pair
+    (81, Fraction(513, 540), [], REGISTERED),      # 0.90 and exactly 0.95
+    (90, Fraction(1), ["cross_reviewer_max"], STOP),
+    (90, Fraction(1), ["gates"], STOP),
+    (90, Fraction(1), ["unreadable"], STOP),
+])
+def test_seat_outcome_follows_the_registered_table(named, pooled, other_failed, expected):
+    assert panel_validate.seat_outcome(named, 90, pooled, other_failed) is expected
+
+
+def _known_entries(google_on_positive):
+    entries = {}
+    for job in panel_validate.known_jobs(ITEMS):
+        meta = job["meta"]
+        votes = {}
+        for lm in job["landmines"]:
+            named = meta["kind"] == "positive" and lm in [meta["target"], *meta["overlap"]]
+            votes[lm] = _all(named)
+            if meta["kind"] == "positive" and lm == meta["target"]:
+                votes[lm]["google"] = google_on_positive(meta["target"])
+        entries[job["key"]] = _entry(job, votes)
+    return entries
+
+
+def test_an_unreadable_seat_verdict_on_a_known_positive_counts_as_not_named():
+    entries = _known_entries(lambda target: None if target == "single" else True)
+    seat = panel_validate.seat_positives(entries)
+    assert (seat["named"], seat["n"]) == (1, 2)
+    assert seat["pooled"] == Fraction(5, 6)        # (2/3 + 1) / 2, exact
+    # The registered function drops the unreadable verdict from the rate: 1 of 1.
+    assert panel_validate.known_bars(entries)["positive"]["by_reviewer"]["google"] == 1.0
+
+
+def _seat_read(google_on_positive=lambda target: True, gates_pass=True, unreadable=0):
+    known = _known_entries(google_on_positive)
+    retest = _entries(_retest_jobs(), lambda j, lm: _all(lm != "noex"))
+    sample = [{"model": "grok-4.3", "case": "va", "gen": i, "limitations": ["x"], "conclusions": []}
+              for i in range(10)]
+    cross_jobs, _ = panel_validate.cross_jobs(sample, ITEMS, random.Random(1))
+    cross = _entries(cross_jobs, lambda j, lm: _all(False))
+    return panel_validate.seat_read_report(known, cross, retest, retest, {"pass": gates_pass},
+                                           requests=200, unreadable=unreadable)
+
+
+def test_a_seat_read_that_passes_every_bar_as_registered():
+    out = _seat_read()
+    assert out["outcome"] == REGISTERED.value and out["other_failed"] == []
+    assert out["positives"] == {"named": 2, "n": 2, "pooled": 1.0, "pooled_exact": "1"}
+    assert "positive_reviewer_min" not in out["other_bars"]
+    assert out["other_bars"]["positive_anthropic_min"]["pass"]
+
+
+def test_a_seat_read_stops_on_a_failed_gate_or_too_many_unreadable_replies():
+    assert _seat_read(gates_pass=False)["outcome"] == STOP.value
+    assert _seat_read(unreadable=2)["outcome"] == REGISTERED.value      # 1.0%: at the line
+    out = _seat_read(unreadable=3)                                      # 1.5%: over it
+    assert out["outcome"] == STOP.value and out["other_failed"] == ["unreadable"]
+
+
+def test_a_seat_read_stops_when_the_seat_misses_known_positives():
+    out = _seat_read(google_on_positive=lambda target: target != "single")
+    assert out["positives"]["named"] == 1 and out["outcome"] == STOP.value
+    assert out["other_failed"] == []
+
+
+# --- v4.11, second registration (NEXT_VERSION 17): the seat's positives over several reads ----
+def _reads(missed=0, count=6):
+    """`count` reads of the known set; the seat misses one known positive in `missed` of them."""
+    return [_known_entries(lambda target, i=i: not (i < missed and target == "single"))
+            for i in range(count)]
+
+
+def test_the_reads_bar_is_the_mean_over_six_reads():
+    assert panel_validate.V411_READS == 6
+    assert panel_validate.V411_READS_SEAT_MIN == Fraction(78, 90)
+    assert Fraction(468, 540) >= panel_validate.V411_READS_SEAT_MIN > Fraction(467, 540)
+
+
+def test_reads_pass_when_the_seat_names_enough_over_all_of_them():
+    out = panel_validate.seat_reads_report(_reads(missed=1))        # 11 of 12
+    assert out["outcome"] == panel_validate.SeatOutcome.READS.value
+    assert (out["named"], out["n"]) == (11, 12) and out["other_failed"] == []
+    assert [r["named"] for r in out["reads"]] == [1, 2, 2, 2, 2, 2]
+
+
+def test_reads_stop_when_the_total_is_below_the_bar():
+    out = panel_validate.seat_reads_report(_reads(missed=2))        # 10 of 12
+    assert (out["named"], out["n"]) == (10, 12)
+    assert out["outcome"] == STOP.value and out["other_failed"] == []
+
+
+def test_reads_refuse_any_number_of_reads_but_the_registered_one():
+    with pytest.raises(ValueError):
+        panel_validate.seat_reads_report(_reads(count=5))
+
+
+def test_reads_stop_when_one_read_credits_negated_statements():
+    reads = _reads()
+    for entry in reads[3].values():
+        if entry["meta"]["kind"] == "negative":
+            entry["votes"][entry["meta"]["target"]]["google"] = True
+    out = panel_validate.seat_reads_report(reads)
+    assert out["outcome"] == STOP.value
+    assert "read 4: negative_reviewer_max" in out["other_failed"]
+
+
+def test_reads_stop_when_too_many_fresh_replies_stay_unreadable():
+    ok = panel_validate.seat_reads_report(_reads(), fresh_requests=1005, fresh_unreadable=10)
+    assert ok["outcome"] == panel_validate.SeatOutcome.READS.value          # 1.0%: at the line
+    out = panel_validate.seat_reads_report(_reads(), fresh_requests=1005, fresh_unreadable=11)
+    assert out["outcome"] == STOP.value and out["other_failed"] == ["unreadable"]
