@@ -385,8 +385,12 @@ class _FakeMiniMaxModule:
             base = {"status_code": nxt, "status_msg": "err"}
             return type("R", (), {"choices": None, "usage": None, "id": "e",
                                   "base_resp": base})()
-        finish = "length" if nxt.endswith("CUT") else "stop"
-        msg = type("M", (), {"content": nxt})()
+        # A (content, reasoning) pair is the M4 shape: thinking on its own field.
+        fields = {"content": nxt}
+        if isinstance(nxt, tuple):
+            fields = {"content": nxt[0], "reasoning_content": nxt[1]}
+        finish = "length" if fields["content"].endswith("CUT") else "stop"
+        msg = type("M", (), fields)()
         choice = type("C", (), {"message": msg, "finish_reason": finish})()
         usage = {"prompt_tokens": 1000, "completion_tokens": 500, "total_tokens": 1500,
                  "prompt_tokens_details": {"cached_tokens": 400}}
@@ -456,6 +460,30 @@ def test_minimax_history_gets_its_think_block_back(monkeypatch):
     prov.chat_result(msgs)
     sent = fake.calls[1]["messages"][1]
     assert sent == {"role": "assistant", "content": think + '{"a": 1}'}
+
+
+def test_minimax_separate_thinking_is_recorded_not_stripped(monkeypatch):
+    """MiniMax M4 returns thinking on `reasoning_content` and the answer alone
+    in `content`: nothing is stripped, and the thinking is still recorded."""
+    _, prov = _minimax(monkeypatch, [('{"ok": true}', "plan")])
+    res = prov.chat_result([{"role": "user", "content": "hi"}])
+    assert res.text == '{"ok": true}'
+    assert res.reasoning_content == "plan"
+    assert res.thinking_stripped is False
+
+
+def test_minimax_history_keeps_separate_thinking_on_its_field(monkeypatch):
+    """MiniMax, for M4: the thinking "is returned in the `reasoning_content`
+    field and must be kept when passing the message back". It goes back on
+    that field, never inlined into the answer."""
+    from src.run import _assistant_msg
+    fake, prov = _minimax(monkeypatch, [('{"a": 1}', "plan"), ('{"b": 2}', "more")])
+    msgs = [{"role": "user", "content": "one"}]
+    first = prov.chat_result(msgs)
+    msgs += [_assistant_msg(first), {"role": "user", "content": "two"}]
+    prov.chat_result(msgs)
+    sent = fake.calls[1]["messages"][1]
+    assert sent == {"role": "assistant", "content": '{"a": 1}', "reasoning_content": "plan"}
 
 
 def test_minimax_usage_and_cost(monkeypatch):

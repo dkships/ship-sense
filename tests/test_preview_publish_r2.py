@@ -586,6 +586,20 @@ def test_live_answers_given_after_a_result_date_are_marked_in_one_sentence():
     assert "Mock (early)" not in note
 
 
+def test_models_with_the_same_late_live_count_share_one_sentence():
+    # Two later models with the same count read as one sentence, not the same sentence twice.
+    late = {"answers_collected": 16, "answered_after_result": 8}
+    data = {"added_later": [
+        {"label": "Mock A", "live": dict(late)},
+        {"label": "Mock B", "live": dict(late)},
+        {"label": "Mock C", "live": {"answers_collected": 16, "answered_after_result": 4}}]}
+    note = lb._r2_late_live_note(data)
+    assert note == ("Mock A and Mock B each gave 8 of their 16 live answers on or after the first "
+                    "day a question in their case resolves, when a result could already exist. "
+                    "Mock C gave 4 of its 16 live answers on or after the first day a "
+                    "question in their case resolves, when a result could already exist.")
+
+
 def test_no_late_live_answer_means_no_note():
     assert lb._r2_late_live_note({"added_later": [{"label": "Mock", "live": {"answered_after_result": 0}}]}) == ""
     assert lb._r2_late_live_note({}) == ""
