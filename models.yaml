@@ -1652,6 +1652,64 @@ models:
     price_verified: "2026-11-09"
     price_source: "https://dev.meta.ai/docs/pricing-rate-limits"
 
+  # Muse Ember 1.1 — announced and added 2026-12-08 (research.meta.ai/blog/muse-ember-1-1,
+  # dated December 8, 2026: "Muse Ember 1.1 is available today on Muse Code and the Meta
+  # Model API as muse-ember-1.1"). The second version of Meta's third tier: the docs
+  # call it "the latest version, with improved agentic task completion, coding subtasks,
+  # and document and image understanding over muse-ember-1.0 ... Recommended for new
+  # work", and the post says it "builds on its predecessor with a more efficient
+  # architecture". Pay-as-you-go, Standard mode only (no Contributor variant: "Contributor
+  # mode isn't available for Muse Wonder or Muse Ember on Model API"), no preview/beta
+  # label on any of the six first-party pages, weights not released (API-hosted), no
+  # deprecation or shutdown date for muse-ember-1.0 on any of them.
+  # LABEL "Muse Ember 1.1" parses to ("muse ember", (1, 1)) and retires "Muse Ember 1.0"
+  # by label with no registry edit: a succession, tested once as its own family of one.
+  # Reasoning effort minimal..max, DEFAULT "max" on every Ember version
+  # (dev.meta.ai/docs/muse-ember, /docs/reasoning); we omit it, as for 1.0, so the
+  # succession compares the two at the same shipped default. Context 1,048,576, max
+  # output 524,288. Usage shape probed 2026-12-08 (notes/ember11-2026-12-08/
+  # facts_probe.out): reasoning INSIDE completion_tokens (844 of 875 on a one-line
+  # prompt), total == prompt + completion, strict json_schema honoured, like 1.0.
+  # PRICE: the pricing page's own rate row, $0.07 in / $0.35 out / $0.002 cached per
+  # million, "the same rate at any context length" (1.0 is tiered at 200K). FREE WEEK:
+  # "Muse Ember 1.1 (muse-ember-1.1) is free on Model API from December 8 until 11:59pm
+  # Pacific Time on December 15, 2026. After that, the rates below apply" (150 RPM,
+  # 3,000,000 TPM while free). Its board answers were collected inside that window, so
+  # the run cost $0 on Meta; the registry and the board carry the listed rate, which is
+  # what the pricing table prints and what a reader pays from December 16, and the free
+  # week is disclosed in RELEASES instead of being shown as a $0 price for a week. No
+  # price_pending block: the listed rate has no announced change.
+  # NO LAUNCH CLAIM registered (hypotheses.yaml note of 2026-12-08): the post's general
+  # lines name only its own predecessor; Claude Haiku 5.5 and GPT-6 Luna appear in a
+  # chart caption, a benchmark table and its footnote, never in a sentence.
+  # LANE: LIVE. Meta's batch route, probed 2026-12-08 after the registration commit
+  # (notes/ember11-2026-12-08/batch_probe.out): "batch API not enabled" for this id
+  # and for muse-ember-1.0.
+  # max_tokens 65536, by rule 1: the sizing probe ran after the registration commit
+  # (2bafb5c) and before any scored answer, on the five cases Muse Ember 1.0 answered
+  # at greatest length on the v4.11 board, at 131,072 so the peak was measured and not
+  # clipped. Peak 28,882 output tokens (all five finished "stop" and parsed) = 88% of
+  # 32,768 and 44% of 65,536, the smallest step with the peak at or under 70%. The
+  # same cap as Muse Ember 1.0's. Vendor output maximum 524,288.
+  - name: muse-ember-1.1
+    provider: meta
+    id: muse-ember-1.1
+    base_url: https://api.meta.ai/v1
+    label: "Muse Ember 1.1"
+    released: "2026-12-08"       # research.meta.ai/blog/muse-ember-1-1, dated December 8, 2026
+    price_in: 0.07               # listed rate, flat at any context length; free on Model API
+    price_out: 0.35              # through 2026-12-15 23:59 PT (see the note above)
+    price_cached_in: 0.002       # Meta caches automatically; prompt_tokens INCLUDES cached
+    api: chat_completions
+    migration_target: responses
+    structured_outputs: true     # strict json_schema accepted 2026-12-08 (facts_probe.out)
+    max_tokens: 65536            # rule 1 sizing probe 2026-12-08 (Muse Ember 1.0's 5 longest cases): peak
+                                 # 28,882 tokens, 44% of 65,536 (88% of 32,768); cap bounds reasoning + answer
+    batch_supported: false       # 2026-12-08 notes/batch_probe.py: "batch API not enabled" (Ember 1.0 same)
+    timeout_s: 900
+    price_verified: "2026-12-08"
+    price_source: "https://dev.meta.ai/docs/pricing-rate-limits"
+
   # --- Moonshot AI (OpenAI-compatible endpoint; https://api.moonshot.ai/v1) ---
   # Like xAI/Meta, one frontier model, so single-entry. kimi-k3 launched
   # 2026-07-16; thinking is ALWAYS ON and cannot be disabled — that shipped
