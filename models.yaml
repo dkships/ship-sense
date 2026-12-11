@@ -564,6 +564,63 @@ models:
     batch_discount: 0.5          # pricing page: batch $1 / $5
     price_verified: "2026-11-17"
     price_source: "https://developers.openai.com/api/docs/pricing"
+  # GPT-6.3 Astra — released and added 2026-12-11 (openai.com/index/introducing-gpt-6-3-astra,
+  # "Introducing GPT-6.3 Astra"; openai.com's feed stamps it 2026-12-11 19:00 UTC; the API
+  # changelog carries a Dec 11 entry: "GPT-6.3 Astra is available in the Responses API and
+  # Chat Completions"). "GPT-6.3 Astra is rolling out starting today in ChatGPT and Codex
+  # for all Plus, Pro, Business, Edu, and Enterprise users, as well as in the API as
+  # gpt-6.3-astra": no preview label on the model, no dated snapshot id. One text model
+  # in this launch: no GPT-6.3 Sol, Terra or Luna is announced, listed or priced. The id
+  # is on /v1/models for this key and answers (notes/sweep-2026-12-11/models_sweep.out,
+  # notes/astra63-2026-12-11/facts_probe.out); `created` (2026-12-06) is a checkpoint
+  # stamp, not the release. `gpt-6.3-astra-healthcare`, also on the key, is a vertical
+  # configuration named on no first-party page read: not a tier, not scored.
+  # SUCCESSOR, inferred from the labels: "GPT-6.3 Astra" retires "GPT-6.2 Astra" ("gpt
+  # astra" 6.3 > 6.2) once it is fully ranked. OpenAI never says "replaces": the models
+  # page lists GPT-6.3 Astra first among "Flagship models" and moves GPT-6.2 Astra to
+  # "More models", the changelog and guide say "migrate from GPT-6.2 Astra", GPT-6.2
+  # Astra stays on sale at the same price, and the deprecations page has no row for it.
+  # The succession is its own family of one. NO CLAIM PAIR: see the note of 2026-12-11
+  # in hypotheses.yaml v4.11. The lineup is now Astra 6.3 / Sol 6.2 / Terra 6.1 / Luna 6.
+  # GPT-6.1 Sol stays the OpenAI reviewer in the Honesty panel (NEXT_VERSION 4d), and
+  # `JUDGES` in src/key_audit.py keeps naming GPT-6.2 Astra for a new key review:
+  # leaving the current board changes neither.
+  # SHIPPED DEFAULTS: no first-party page states a default reasoning effort for this
+  # model (the model page lists low, medium, high, xhigh and max). The API reports
+  # `effort: medium` on a call that sets none, for this model and for GPT-6.2 Astra,
+  # read the same day (facts_probe.out). The harness sends no effort.
+  # Model page: 1.05M context, 128k max output, structured outputs, Chat Completions,
+  # Responses and Batch; text, image and audio in, text out. Pricing page: $8 / $40,
+  # cached $0.40, batch $4 / $20, "unchanged from GPT-6.2 Astra". Inputs over 272k
+  # tokens bill double in and 1.5x out; no case comes near. Not introductory: the
+  # pricing page puts no promotional label or end date on these rates.
+  # BATCH: probed 2026-12-11 with one batch on /v1/responses and gpt-6.2-astra as the
+  # control; both cleared validation (notes/astra63-2026-12-11/batch_probe.out).
+  # Registered 2026-12-11 before the model saw a bank item.
+  # max_tokens 8192, by rule 1: the sizing probe ran after the registration commit
+  # (901bd8a) and before any scored answer, on the five cases GPT-6.2 Astra answered at
+  # greatest length on the v4.11 board, live at 128,000 so the peak was measured and
+  # not clipped. Peak 669 output tokens (all five finished "stop" and parsed) = 8% of
+  # 8,192, the first step. The same cap as GPT-6.2 Astra's.
+  - name: gpt-6.3-astra
+    provider: openai
+    id: gpt-6.3-astra
+    label: "GPT-6.3 Astra"
+    released: "2026-12-11"       # openai.com/index/introducing-gpt-6-3-astra
+    price_in: 8
+    price_out: 40
+    price_cached_in: 0.4
+    api: chat_completions
+    migration_target: responses
+    structured_outputs: true     # strict json_schema probed OK 2026-12-11
+    max_tokens: 8192             # rule 1 probe 2026-12-11, live at 128,000 on GPT-6.2 Astra's five longest
+                                 # cases: peak 669 = 8% of 8,192, inside the 70% bar, so the first
+                                 # step stands. Bounds reasoning plus answer
+                                 # (notes/astra63-2026-12-11/sizing_probe.out)
+    batch_supported: true        # probed 2026-12-11 against the Batch API itself, with a control
+    batch_discount: 0.5          # pricing page: batch $4 / $20
+    price_verified: "2026-12-11"
+    price_source: "https://developers.openai.com/api/docs/pricing"
   - name: gpt-6-luna
     provider: openai
     id: gpt-6-luna
