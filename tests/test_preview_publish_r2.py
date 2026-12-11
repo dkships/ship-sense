@@ -73,6 +73,14 @@ def _run(run_id, track, models, root=None, folder=None, mode=Mode.NORMAL, grade=
         preview_run.grade_run(run_id, track)
 
 
+@pytest.fixture(autouse=True)
+def _answers_written_before_any_result(monkeypatch):
+    """The synthetic live questions resolve from 2026-12-10. The mock answers are written when the
+    test runs, so without a fixed day every test here changes its result once that date passes.
+    A test about late answers sets its own day."""
+    monkeypatch.setattr(pub, "_utc_day", lambda stamp: "2026-12-01")
+
+
 @pytest.fixture
 def world(tmp_path):
     """Every run the publish step reads, as mock runs on synthetic sets."""
