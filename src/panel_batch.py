@@ -14,6 +14,7 @@ batch-only; nothing here runs live.
     python -m src.panel_batch prepare  --run-id R --pool mid [--phase gates]
     python -m src.panel_batch estimate --run-id R --pool mid [--project-answers N]
     python -m src.panel_batch submit|status|fetch|retry|freeze --run-id R --pool mid
+    python -m src.panel_batch spend    --run-id R --pool mid   (frozen phases; no API call)
 Run submit, status and fetch through ./scripts/with_env.sh.
 """
 from __future__ import annotations
@@ -540,6 +541,36 @@ def freeze(directory: Path) -> Path:
 
 
 # --- Cost estimate -----------------------------------------------------------------------------
+def spend(directory: Path) -> dict[str, float | None]:
+    """What a frozen phase cost, by lab and in total. It reads the cost the frozen file
+    records, which was priced at each reviewer's own batch rate when its replies were read.
+    It never re-prices tokens, so it cannot use another model's rate. A lab the file holds no
+    cost for is None and is left out of the total."""
+    if not (directory / panel_grade.VERDICTS_FILE).exists():
+        raise RuntimeError(f"{directory} is not frozen; its cost is not final")
+    usage = (panel_grade.load_verdicts(directory).get("summary") or {}).get("usage")
+    if not usage:
+        raise RuntimeError(f"{directory} records no cost (frozen before costs were kept)")
+    by_lab = {lab: float(usage[lab]["cost_usd"]) if lab in usage else None
+              for lab in panel_grade.REVIEWER_LABS}
+    return {**by_lab, "total": sum(v for v in by_lab.values() if v is not None)}
+
+
+def _print_spend(directories: list[Path]) -> None:
+    """One line per frozen phase and a total summed unrounded and rounded once. A lab the
+    frozen file holds no cost for prints as "not recorded", never as $0.00."""
+    if not directories:
+        raise RuntimeError("no prepared phase found for this run and pool")
+    grand = 0.0
+    for directory in directories:
+        row = spend(directory)
+        grand += row["total"]
+        labs = "  ".join(f"{lab} " + ("not recorded" if row[lab] is None else f"${row[lab]:.2f}")
+                         for lab in panel_grade.REVIEWER_LABS)
+        print(f"{directory.name:14s} ${row['total']:.2f}   ({labs})")
+    print(f"{'total':14s} ${grand:.2f}")
+
+
 def _usd(tokens_in: float, tokens_out: float, cfg: dict) -> float:
     return (tokens_in * cfg["price_in"] + tokens_out * cfg["price_out"]) / TOKENS_PER_PRICE_UNIT
 
@@ -629,7 +660,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Reviewer-panel batches (NEXT_VERSION §4d).")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("prompt", help="Print the review prompt and its fingerprint.")
-    for name in ("prepare", "estimate", "submit", "status", "fetch", "retry", "freeze"):
+    for name in ("prepare", "estimate", "submit", "status", "fetch", "retry", "freeze", "spend"):
         p = sub.add_parser(name)
         p.add_argument("--run-id", required=True)
         p.add_argument("--pool", choices=[x.value for x in Pool], required=True)
@@ -652,6 +683,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "estimate":
         _estimate(args, pool)
+        return 0
+    if args.cmd == "spend":
+        _print_spend(phase_dirs(args.run_id, pool, args.phase))
         return 0
 
     actions = {"submit": submit, "status": status, "fetch": fetch, "retry": retry,

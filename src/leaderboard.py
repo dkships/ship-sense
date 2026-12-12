@@ -1044,11 +1044,12 @@ def _verdict_text(p: dict) -> str:
     (Holm for a registered succession, BH otherwise) is a decisive upgrade or
     downgrade. Any other pair is "not separated", with the way its gap leans:
     a gap that did not survive is never called an upgrade. A gap that prints as
-    0.0 has no direction (dead even)."""
+    0.0 has no direction to lean, and is still only "not separated": the test
+    did not find the two models equal."""
     if p["delta"] is None:
         return "not paired"
     if p["winner"] is None:
-        return "dead even"
+        return "not separated"
     if p["decisive"]:
         return f'decisive {"upgrade" if p["winner"] == "curr" else "downgrade"}'
     return f'not separated, leans {"up" if p["winner"] == "curr" else "down"}'
@@ -1069,12 +1070,15 @@ def _qualifier(p: dict) -> str:
 def _bound_text(p: dict) -> str:
     """For a gap that is not significant, what the paired interval rules out:
     "rules out a gain larger than X" (board points, current over previous).
-    Absence of evidence is stated as a bound, never as "no change"."""
+    Absence of evidence is stated as a bound, never as "no change". A gap that
+    prints as 0.0 leans neither way, so both sides of its interval are given."""
     if p["delta"] is None or p["decisive"]:
         return ""
-    if p["hi"] <= 0:
-        return "rules out any gain"
-    return f'rules out a gain larger than {p["hi"]:.1f}'
+    gain = "any gain" if p["hi"] <= 0 else f'a gain larger than {p["hi"]:.1f}'
+    if p["winner"] is None:
+        loss = "any loss" if p["lo"] >= 0 else f'a loss larger than {-p["lo"]:.1f}'
+        return f"rules out {gain} or {loss}"
+    return f"rules out {gain}"
 
 
 def _verdict_call(p: dict) -> str:
