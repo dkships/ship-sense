@@ -237,6 +237,50 @@ def test_submit_fetch_freeze_writes_frozen_verdicts(tmp_path, monkeypatch):
         panel_batch.submit(phase)
 
 
+def test_spend_reads_the_frozen_cost_at_each_reviewers_own_rate(tmp_path, monkeypatch, capsys):
+    """A frozen phase records what each reviewer cost at its own rate. `spend` reports that
+    record and never re-prices tokens, so a script that names last version's reviewer cannot
+    put a wrong cost in the docs (CORRECTIONS.md, December 11, 2026)."""
+    phase = _phase(tmp_path, monkeypatch)
+    with pytest.raises(RuntimeError, match="not frozen"):
+        panel_batch.spend(phase)
+    FakeProviders(lambda provider, qid: REPLY_BOTH).install(monkeypatch)
+    panel_batch.submit(phase)
+    panel_batch.fetch(phase)
+    frozen = json.loads(panel_batch.freeze(phase).read_text())
+
+    recorded = {lab: row["cost_usd"] for lab, row in frozen["summary"]["usage"].items()}
+    spent = panel_batch.spend(phase)
+    assert {lab: spent[lab] for lab in panel_grade.REVIEWER_LABS} == recorded
+    assert spent["total"] == pytest.approx(sum(recorded.values()))
+
+    assert panel_batch.main(["spend", "--run-id", "r", "--pool", "mid"]) == 0
+    out = capsys.readouterr().out
+    assert "mid-board" in out and "total" in out and "google" in out
+
+    # A run with no prepared phase is an error, never a printed total of $0.00.
+    with pytest.raises(RuntimeError, match="no prepared phase"):
+        panel_batch.main(["spend", "--run-id", "no-such-run", "--pool", "mid"])
+
+
+def test_spend_never_prints_a_missing_cost_as_zero(tmp_path, monkeypatch, capsys):
+    """A read made through another script can freeze a file with one lab's cost, and files
+    frozen before costs were kept have none. Neither may read as a cost of zero."""
+    _isolated(tmp_path, monkeypatch)
+    one_lab = tmp_path / "outputs" / "r" / "panel" / "mid-board"
+    panel_grade.write_verdicts(one_lab, {}, {}, {"usage": {"google": {"cost_usd": 1.25}}})
+    row = panel_batch.spend(one_lab)
+    assert row["google"] == 1.25 and row["anthropic"] is None and row["total"] == 1.25
+    panel_batch._print_spend([one_lab])
+    out = capsys.readouterr().out
+    assert "anthropic not recorded" in out and "google $1.25" in out
+
+    no_cost = tmp_path / "outputs" / "r" / "panel" / "mid-anchor"
+    panel_grade.write_verdicts(no_cost, {}, {}, {"answers": 3})
+    with pytest.raises(RuntimeError, match="records no cost"):
+        panel_batch.spend(no_cost)
+
+
 def test_unreadable_verdicts_are_retried_once_and_readable_ones_never(tmp_path, monkeypatch):
     phase = _phase(tmp_path, monkeypatch)
     jobs = json.loads((phase / panel_batch.JOBS_FILE).read_text())
