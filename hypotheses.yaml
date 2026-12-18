@@ -1078,4 +1078,29 @@ versions:
         # Max, GLM-5.4, MiniMax M4 and Muse Ember 1.1 notes above). No pair, by the rule
         # used for Fable 5.2, Carbon, Hydrogen, Qwen 4 Max, GPT-6.2, Neon, GLM-5.4,
         # MiniMax M4 and Muse Ember 1.1.
+        # Noted 2026-12-18, before Gemini Helium answered any bank item: NO claim is
+        # registered for it. Google's launch post (blog.google/innovation-and-ai/models-
+        # and-research/gemini-models/introducing-gemini-helium) makes its general
+        # comparisons against its own predecessor only: "Compared to Gemini Hydrogen,
+        # Helium delivers stronger performance with lower latency and cost", and "it
+        # improves on Hydrogen across coding quality, agent discipline, and multi-step
+        # execution". That pair is the Gemini 4 Hydrogen -> Gemini Helium succession,
+        # declared with `superseded_by` in models.yaml (the changelog says "Succeeding
+        # `gemini-4-hydrogen`") and tested once, as its own family of one, at shipped
+        # defaults (the docs give thinking level high as the default for both). The post
+        # names two other board models. Gemini 4 Argon, once, on named domains and as a
+        # peer, not as a model it beats: "Helium delivers meaningful advances in
+        # cybersecurity, biology, and science, delivering performance similar to larger
+        # models like Gemini Argon". Gemini 4 Neon, as the larger model that plans
+        # while Helium runs as a subagent, in demo captions, and on one safety metric
+        # ("comparable to Gemini Hydrogen and Gemini Neon"). Every other comparison
+        # with Hydrogen is tied to a named benchmark or an internal test. No other lab's
+        # model is named in the post's prose; its chart is an image, and the benchmark
+        # table on deepmind.google names GPT-6.1 Terra and Claude Sonnet 5.5 as columns.
+        # The post's widest lines name no model ("best-in-class intelligence",
+        # "behind only larger frontier models", "matching or beating larger frontier
+        # models at a lower cost"). A model named only in a figure, on a named
+        # benchmark or on a named domain registers no pair. No pair, by the rule used
+        # for Fable 5.2, Carbon, Hydrogen, Qwen 4 Max, GPT-6.2, Neon, GLM-5.4, MiniMax
+        # M4, Muse Ember 1.1 and GPT-6.3 Astra.
     exploratory: all_pairs

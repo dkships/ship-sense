@@ -955,6 +955,16 @@ models:
                                    # deprecated: "Effective December 15, 2026 ... API requests to
                                    # `gemini-4-argon` will automatically route to Gemini 4 Carbon"
     price_source: "https://ai.google.dev/gemini-api/docs/pricing"
+    # NEXT_VERSION 16j (registered 2026-12-03, owner's go the same day): from 2026-12-15 the id
+    # answers as Gemini 4 Carbon, so Argon can never be asked again as itself and leaves Google's
+    # current lineup. Carbon is a different tier, already ranked: a replacement, not a
+    # succession (no generation pair, no new test; the Mistral Medium 3.5 precedent). Checked
+    # 2026-12-18 17:22 UTC: a trivial call to `gemini-4-argon` reports model_version
+    # "gemini-4-carbon" (notes/helium-2026-12-18/argon_route_probe.out). Its saved answers, score,
+    # ledger rows, at-test price and paired records stay; Carbon's registered claim against it
+    # stays in its family.
+    replaced_by: gemini-4-carbon
+    api_retired: "2026-12-15"
   # Gemini 4 Carbon — generally available and added 2026-11-10 (blog.google
   # gemini-4-carbon-now-available, dated November 10, 2026; an earlier limited release to
   # security researchers two weeks before). Stable id, no preview suffix. The post calls it
@@ -1030,6 +1040,7 @@ models:
     batch_discount: 0.5          # (notes/hydrogen-2026-11-12/batch_probe.out; gemini-4-argon control)
     price_verified: "2026-11-12"
     price_source: "https://aistudio.google.com/docs/pricing"
+    superseded_by: gemini-helium  # renamed line, same slot (2026-12-18; the Argon and Hydrogen precedent)
   # Gemini 4 Neon — generally available and added 2026-11-18 (blog.google
   # introducing-gemini-4-neon, dated Nov 18, 2026; changelog entry of the same day:
   # "generally available (GA)"). Stable id, no preview label. Paid tier only: "Neon is
@@ -1077,6 +1088,57 @@ models:
     batch_supported: true        # probed against Google's Batch API 2026-11-18, not the docs
     batch_discount: 0.5          # (notes/neon-2026-11-18/batch_probe.out; gemini-4-argon control)
     price_verified: "2026-11-18"
+    price_source: "https://aistudio.google.com/docs/pricing"
+  # Gemini Helium — generally available and added 2026-12-18 (blog.google
+  # introducing-gemini-helium, dated Dec 18, 2026; changelog entry of the same day:
+  # "generally available (GA)" on "both the free and paid tiers"). Stable id, no preview
+  # label, no dated snapshot. Google's name carries no "4": every page says "Gemini
+  # Helium", and the thinking docs still group it with the "Gemini 4 models". The key also
+  # lists a second id, `gemini-4-helium` (display name "Gemini 4 Helium"), that no Google
+  # page mentions; a trivial call to it reports model_version "gemini-helium", so it is
+  # an alias and the documented id is the one scored
+  # (notes/helium-2026-12-18/facts_probe.out).
+  # It takes Hydrogen's slot. Changelog: "Succeeding `gemini-4-hydrogen`, Helium delivers
+  # best-in-class intelligence with speed and efficiency for high-volume workloads". The
+  # what's-new page: "Gemini Helium succeeds Gemini 4 Hydrogen for high-volume workloads,
+  # parallel subagents, computer use, coding, and complex everyday tasks", with a
+  # migration checklist from Hydrogen. The launch post: "Compared to Gemini Hydrogen,
+  # Helium delivers stronger performance with lower latency and cost." Same price as
+  # Hydrogen. Google's lineup page now lists four models, one per tier: Carbon, Neon,
+  # Helium, 3.5 Flash-Lite. Hydrogen stays served ("No shutdown date announced"). The
+  # labels cannot infer the line change ("gemini hydrogen" vs "gemini helium"; "Gemini
+  # Helium" has no version token, so it never auto-retires and a later model on this
+  # line needs its own explicit declaration), hence the explicit `superseded_by` on
+  # gemini-4-hydrogen above (the Argon / 3.1 Pro and Hydrogen / 3.8 Flash precedent).
+  # The succession is tested as its own family of one.
+  # NO CLAIM PAIR (note in hypotheses.yaml, v4.11 block): the post's general lines name
+  # only its own predecessor, which is the succession pair; Gemini 4 Argon is named once,
+  # on cybersecurity, biology and science; Gemini 4 Neon is named as the larger model
+  # that plans; no other lab's model is named in the post's prose.
+  # Thinking levels minimal/low/medium/high/xhigh, DEFAULT high (Hydrogen's default is
+  # also high, so the pair is like for like); we send no thinking setting. Thinking tokens
+  # bill as output. Context 1,048,576; docs give max output 65,536 by default; models.get
+  # on 2026-12-18 reports outputTokenLimit 65,536, batchGenerateContent supported.
+  # Weights not released. No model card was published on launch day (the linked page
+  # returned 404). Helium has a free tier; private-bank runs use the paid key and Batch
+  # only (see the Flash note below).
+  - name: gemini-helium
+    provider: google
+    id: gemini-helium
+    label: "Gemini Helium"
+    released: "2026-12-18"       # blog.google introducing-gemini-helium + API changelog (GA)
+    price_in: 1.5                # flat across the 1M window; no introductory window stated; cached input $0.075
+    price_out: 7.5
+    api: generate_content
+    structured_outputs: true     # JSON response schema accepted 2026-12-18 (facts_probe.out)
+    max_tokens: 32768            # rule 1, 2026-12-18, after the registration commit (2a6635f) and before any
+                                 # scored answer: live sizing probe at 65,536 on the five cases Gemini 4
+                                 # Hydrogen answered at greatest length: peak 9,311 = 28% (over 70% of 8,192).
+                                 # Same cap as Hydrogen, so the succession is a clean A/B.
+                                 # notes/helium-2026-12-18/sizing_probe.out
+    batch_supported: true        # probed against Google's Batch API 2026-12-18, not the docs
+    batch_discount: 0.5          # (notes/helium-2026-12-18/batch_probe.out; gemini-4-hydrogen control)
+    price_verified: "2026-12-18"
     price_source: "https://aistudio.google.com/docs/pricing"
   # Flash tiers offer Free Tier access, but official private-bank runs use paid
   # billing/Batch. Google's pricing terms say Free Tier content may be used to

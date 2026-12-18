@@ -321,10 +321,30 @@ def _date_from_run_id(run_id: str) -> str | None:
     return m.group(1) if m else None
 
 
+# A replaced model whose id the provider now serves as its replacement
+# (models.yaml `api_retired`; NEXT_VERSION 16j, Gemini 4 Argon -> Carbon).
+_RETIRED_REPLACED_NOTE = (" {label} ({score}) is no longer served: from {date}, its id "
+                          "answers as {by}; not compared as a generation.")
+
+
+def _long_date(iso) -> str:
+    """'2026-12-15' (or a YAML date) -> 'December 15, 2026'."""
+    d = date.fromisoformat(str(iso))
+    return f"{d:%B} {d.day}, {d.year}"
+
+
+def _api_retired() -> dict[str, str]:
+    """Model name -> the registry's api_retired date, display-only."""
+    return {name: str(m[API_RETIRED]) for name, m in _display_registry().items()
+            if m.get(API_RETIRED)}
+
+
 def _replaced_note(models: list[dict], previous: list[dict], html: bool) -> str:
     """One sentence per replaced model, with its score, so a model that left the
-    current board (replaced_by) is never silently missing from either surface."""
+    current board (replaced_by) is never silently missing from either surface.
+    A replaced model the provider no longer serves (api_retired) says so."""
     replaced = replacements(models)
+    retired = _api_retired()
     by_name = {m["name"]: m for m in models}
     esc = escape if html else (lambda t: t)
     slot = "lab&rsquo;s slot" if html else "lab's slot"
@@ -332,8 +352,14 @@ def _replaced_note(models: list[dict], previous: list[dict], html: bool) -> str:
     for m in previous:
         if m["name"] not in replaced:
             continue
-        out += (f' {esc(m["label"])} ({m["score"]["value"]:.1f}) left the board when '
-                f'{esc(by_name[replaced[m["name"]]]["label"])} took its {slot}; '
+        label, by = esc(m["label"]), esc(by_name[replaced[m["name"]]]["label"])
+        score = f'{m["score"]["value"]:.1f}'
+        if m["name"] in retired:
+            out += _RETIRED_REPLACED_NOTE.format(label=label, score=score, by=by,
+                                                 date=_long_date(retired[m["name"]]))
+            continue
+        out += (f' {label} ({score}) left the board when '
+                f'{by} took its {slot}; '
                 f'not compared as a generation.')
     return out
 
@@ -830,7 +856,7 @@ def _avail_note(rows: list[dict], amap: dict[str, str]) -> str:
             "collected; a pre-release model can change without a new name.")
 
 
-def replacements(models: list[dict]) -> dict[str, str]:
+def replacements(models: list[dict], as_of: str | None = None) -> dict[str, str]:
     """Replaced model name -> the ranked model that took its lab slot.
 
     `replaced_by` (ledger row, else registry) is for a lab whose new flagship
@@ -838,27 +864,37 @@ def replacements(models: list[dict]) -> dict[str, str]:
     Mistral's scored model (David's ruling, 2026-10-06). The replaced model
     leaves the current board like a superseded one, but it is NOT a succession:
     no generation pair, no confirmatory test, because a different tier is not
-    a previous version. Same ranked-only rule as successions()."""
+    a previous version. Same ranked-only rule as successions().
+
+    `as_of` is a past board's run date (ISO). A replacement the registry dates
+    later (api_retired) had not happened on that board, so it is left out;
+    an undated replacement applies to every board."""
     registry = _display_registry()
+    retired = _api_retired() if as_of else {}
     ranked = {m["name"] for m in models
               if not m.get("is_baseline") and m.get("ranked_eligible", True)}
     out: dict[str, str] = {}
     for m in models:
         by = (m.get("replaced_by")
               or (registry.get(m["name"]) or {}).get("replaced_by"))
-        if by in ranked and by != m["name"]:
-            out[m["name"]] = by
+        if by not in ranked or by == m["name"]:
+            continue
+        if as_of and retired.get(m["name"], "") > as_of:
+            continue
+        out[m["name"]] = by
     return out
 
 
-def split_generations(models: list[dict]) -> tuple[list[dict], list[dict]]:
+def split_generations(models: list[dict],
+                      as_of: str | None = None) -> tuple[list[dict], list[dict]]:
     """(current, previous) board composition for one run's models.
 
     `previous` is every model with a ranked successor per successions() or a
     ranked replacement per replacements(); everything else — baselines
     included — is current. Display-only: scores, the ledger, and the run
-    history are untouched."""
-    succ = {**replacements(models), **successions(models)}
+    history are untouched. `as_of` reads a past board as it stood on that
+    date (see replacements())."""
+    succ = {**replacements(models, as_of), **successions(models)}
     previous = sorted((m for m in models if m["name"] in succ),
                       key=lambda m: -m["score"]["value"])
     prev_names = {m["name"] for m in previous}
@@ -3369,6 +3405,7 @@ class _GenTag(Enum):
     PREVIOUS = "previous"
     SUPERSEDED = "superseded"       # retired by its own successor in this view
     LEFT = "left the board"         # replaced by another tier (replaced_by)
+    UNSERVED = "no longer served"   # replaced, and its id now answers as another (api_retired)
     NEWER = "newer"                 # an earlier bench's pair: only which is newer
     OLDER = "older"
 
@@ -3385,14 +3422,19 @@ def _gen_tags(p: dict) -> tuple[_GenTag, _GenTag]:
 def _off_board(latest: list[dict], on_board: set[str]) -> dict[str, _GenTag]:
     """Successors that are not on today's board, with the word for why: the
     middle of a three-deep line was superseded by its own successor; any other
-    (GPT-5.6 Terra, replaced by another tier) simply left the board."""
+    (GPT-5.6 Terra, replaced by another tier) simply left the board, unless the
+    provider no longer serves it (Gemini 4 Argon, api_retired)."""
     predecessors = {p["prev"]["name"] for p in latest}
+    retired = _api_retired()
     out = {}
     for p in latest:
         name = p["curr"]["name"]
         if name in on_board:
             continue
-        out[name] = _GenTag.SUPERSEDED if name in predecessors else _GenTag.LEFT
+        if name in predecessors:
+            out[name] = _GenTag.SUPERSEDED
+            continue
+        out[name] = _GenTag.UNSERVED if name in retired else _GenTag.LEFT
     return out
 
 
@@ -3636,7 +3678,8 @@ good at, so each comparison is also broken out by skill.</p>
 <p class="note">Each pair is the successor on its board rank above the model it retired, so
 the Restraint, Honesty and Conviction cells line up column by column. A model that is newer
 than its pair-mate but has since been retired itself holds no board rank and is marked
-superseded, or left the board when another tier replaced it.</p>
+superseded, or left the board when another tier replaced it or its provider stopped
+serving it.</p>
 </details>
 <p class="note">Card rails and table cells are scores from 0 to 1, on the same scale as the main
 board. The score is the plain average of the three skills, so the score gap is the average of
@@ -4523,8 +4566,9 @@ VERSION_CHANGE_NOTE = (
     "check again and gives credit less often than Argon did. Current models fell, by 0.14 "
     "to 0.61 points. Claude Fable 5.2 still has the top score, but its rank range "
     "widened from 1 to 1–3 (1–4 since December 11), so the board no longer names one "
-    "model first: four could rank first at release, and five since GPT-6.3 Astra joined "
-    "on December 11. Two pairs of neighbours swapped places, and one of the 24 registered "
+    "model first: four could rank first at release, five from December 11, when GPT-6.3 "
+    "Astra joined, and four again since December 18, when Gemini 4 Argon left the current "
+    "models. Two pairs of neighbours swapped places, and one of the 24 registered "
     "comparisons changed its verdict. Neon did not pass the panel's mark for naming known "
     "problems as first registered. It passed a lower mark, set after two of its reads had "
     "been seen by the lead agent, Claude Fable 5.2, the model with the top score. "

@@ -373,6 +373,28 @@ def test_current_lineup_reads_a_named_board(tmp_path):
         p1.current_lineup(later, "v0.1")
 
 
+def test_a_model_retired_after_the_round_stays_in_its_lineup(tmp_path, monkeypatch):
+    """The round's lineup is the board it ran against (lead ruling 2026-11-12). A model whose
+    provider stopped serving it later (replaced_by with api_retired, NEXT_VERSION 16j) left
+    the current models on that date: the round's board, dated before it, still holds it."""
+    registry = {"mock-weak": {"name": "mock-weak", "replaced_by": "mock-strong",
+                              "api_retired": "2026-12-15"}}
+    monkeypatch.setattr(lb, "_display_registry", lambda: registry)
+    models = [_entry("mock-weak", "Mock (weak)", 70.0), _entry("mock-strong", "Mock (strong)", 90.0)]
+    dated = tmp_path / "dated.json"
+    dated.write_text(json.dumps({"runs": [
+        {"version": pub.ROUND_BOARD, "run_date": "2026-11-11", "models": models},
+        {"version": "v9.9", "run_date": "2026-12-03", "models": models}]}))
+
+    round_names = [m["name"] for m in p1.current_lineup(dated, pub.ROUND_BOARD)]
+    assert round_names == ["mock-strong", "mock-weak"]
+    assert [m["name"] for m in p1.current_lineup(dated)] == ["mock-strong"]
+
+    # A replacement the registry does not date (Mistral's) applies to every board, as before.
+    del registry["mock-weak"]["api_retired"]
+    assert [m["name"] for m in p1.current_lineup(dated, pub.ROUND_BOARD)] == ["mock-strong"]
+
+
 def test_no_later_model_means_no_later_note():
     assert lb._r2_later_note({"lineup": []}) == ""
 
