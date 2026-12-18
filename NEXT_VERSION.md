@@ -1199,6 +1199,8 @@ like every other. If December 15 comes before v4.11 is published, the move is ma
 change, with no version change, as adding or dropping a model has always been. The current lineup then has 24
 models, and the rank ranges are recomputed for that lineup.
 
+**Outcome, added December 18, 2026: the move was made on December 18, three days after the date in the rule.** The move is a manual step, and nothing on the board runs on a schedule. No work was done on the board between December 11 and December 18, and the step was run in the first session after the date, the one that added Gemini Helium. A trivial call to Argon's id that day reported Gemini 4 Carbon as the model that answered, and the registry then gave Argon `replaced_by: gemini-4-carbon` and `api_retired: "2026-12-15"`, as the rule says. The board was v4.11, so the move was made on it, with no version change. The current lineup is 24 models, the rank ranges were recomputed for it, and four models could rank first, where five were shown from December 15 to December 18 ([CORRECTIONS.md](CORRECTIONS.md#gemini-4-argon-moved-three-days-late-december-18-2026)). Argon's score, ledger rows and paired records are unchanged, and Carbon's launch claim against it stays in the family.
+
 ### 16k. Outcome: stopped at the validation read (December 3, 2026)
 
 v4.11 did not ship. The registered read in 16c named 79 of the 90 known positives, one below the bar of 80.

@@ -74,18 +74,23 @@ class PartialRun(ValueError):
 
 
 # --- Inputs --------------------------------------------------------------------------------
+RUN_DATE_KEY = "run_date"  # a ledger run's date (ISO)
+
+
 def current_lineup(ledger_path: Path = LEDGER, version: str | None = None) -> list[dict]:
     """The latest board's current models in board order: ranked rows by score, then
     provisional rows (shown on the board but not ranked). Every current model is in the
     preview lineup (NEXT_VERSION 10h: a model on the board answers both tracks); a
     provisional one is flagged, and its headline score never enters the agreement
     with the headline order. With `version`, the board is the last ledger run of
-    that version instead of the latest one."""
+    that version instead of the latest one, read as it stood on its run date: a
+    model its provider stopped serving later is still in that board's lineup."""
     from . import leaderboard  # the page module imports this one; keep the edge one-way
 
     runs = json.loads(ledger_path.read_text())["runs"]
     board = runs[-1] if version is None else _board_run(runs, version)
-    current, _ = leaderboard.split_generations(board["models"])
+    as_of = None if version is None else board.get(RUN_DATE_KEY)
+    current, _ = leaderboard.split_generations(board["models"], as_of)
     rows = [m for m in current if not m.get("is_baseline")]
     rows.sort(key=lambda m: (not m.get("ranked_eligible", True), -m["score"]["value"]))
     return [{"name": m["name"], "label": m["label"], "provider": m.get("provider"),
