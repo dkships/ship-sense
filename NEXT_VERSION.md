@@ -1662,3 +1662,27 @@ This changes no key and no score, and its labels are not used by 18d. It is the 
 **Stalls.** METHODOLOGY's stalled-batch rules apply unchanged. No rule is added or widened during a wait.
 
 **Not in this version**, because each changes what a model is shown or how an answer is scored, and needs its own registration and, for the first three, fresh answers from every model: the rules the grader applies that the prompt does not state; a definition of the middle call on Conviction; a charge for unsupported Honesty statements, or a length budget; a cap on one case's weight; a third answer pass.
+
+### 18k. Added December 18 at 15:12 PST, after the first read was sent and before any verdict was fetched: what the code needed that the text did not say
+
+The first read went to the three judges at 14:37 PST: 602 requests each, after a one-request batch probe that each judge answered readably. No reply has been fetched or read. The code that applies 18c to 18f was written against made-up verdicts and is committed with this note. Writing it needed five things settled. The lead settled them, knowing no verdict.
+
+- **18e, "keeps the v4.9 key".** Any outcome that ends with the v4.9 key standing counts: step 3, and step 5 when the source's lines are accepted. Either undoes the v4.10 change.
+- **18f, the read of a new wording.** "Fewer than two still say it demands more" counts only judges who are counted on the wording question.
+- **18g, a gate that fails.** The gates are run once, on the bank with every change staged. If one fails, changes are withdrawn one at a time, the last check id first, until it passes, and each is listed as contested.
+- **A stopped Restraint call** moves into a block named for this version, as v4.8's and v4.10's did, and the loader now reads that block. The loader is one of the scorer's files, so every regrade here carries a new scorer fingerprint, and a model added before v4.12 is published waits for it.
+- **The editor that writes a decision into a key** could not find a list written at its key's own column, which is how most Honesty and Conviction keys are written. v4.10's eight changes did not meet it. It is fixed, and tested by applying an edit to every graded check in memory and reading it back.
+
+Notes: of the 558 checks' notes, 3 are not sent (two carry a file id and one a path), and 37 sentences that say how models answered are removed, 32 of them from Restraint notes.
+
+### 18l. Added December 18 at 15:49 PST, still before any verdict was fetched: the rest of the code, 18h's prompt, and what the stop allows
+
+No judge reply has been fetched or read. The code for the reviewer panel's re-read, for 18h and for the four regrades is committed with this note, and both are published before the first verdict is fetched.
+
+- **18h's prompt** has the fingerprint `89ba0e6e46013003b2fa18340b0bc767033cbaa7e526d66d9ca2b7ca33909bf8`. It goes to GPT-6.2 Astra and Gemini 4 Carbon, 120 requests each. For a landmine it shows the three reviewers' votes without their names and says that one of them is from the answering model's own lab and is not counted, without saying which. A build on the real 120 checks found no request that names the answering model and none that carries the first reader's reasons.
+- **What the stop allows.** Re-reading the first reworded case takes 843 reviewer requests with the anchor, and each later case 486. The upper estimate for six cases is $64.41, and 18h's is $7.38, set aside first. With the first read's cost that is more than $75, so the stop will end the queue early, as 18j expected. A case the stop leaves out keeps the wording it has and is listed.
+- **The gates** are applied in code as 18k says, on both staged banks.
+- **The owner** wrote at 15:12 PST, after the first read was sent: "Keep going, and publish v4.12 when it's ready". That is his go to publish this version when its checks pass. He has seen no result, and nobody has.
+- **What else the lead saw before any verdict.** At the owner's request the same afternoon, six agents recomputed figures in the source material from raw data files, for a different purpose: finding new cases. One of them compared the briefs of 95 of the 100 cases with those files. Where a figure could be recomputed, 25 cases held and 10 briefs state a figure the raw data does not give, while each key still follows from its brief as written; 60 could not be checked from the files at hand; no key was found wrong. None of this enters this review. The rule in 18d is applied to the judges' verdicts by code, and the ten briefs go to a later version with its own registration, because changing a brief needs fresh answers.
+
+**Added at 16:04 PST, still before any verdict was fetched.** The loader change of 18k is held back until this version's own build. With it on the main line, the saved runs of the published v4.11 board no longer matched the scorer's fingerprint, and the publish check refused them: that is the check doing its job. The change is kept as a patch and is applied in the v4.12 build before its regrades, which then carry the new scorer fingerprint as 18k says. Nothing else in 18k changes.

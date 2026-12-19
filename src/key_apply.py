@@ -98,9 +98,13 @@ def _blank(line: str) -> bool:
 
 def _end(lines: list[str], start: int, column: int) -> int:
     """The end (exclusive) of the entry starting at `start` whose key or dash sits at
-    `column`: the first later non-blank line at or left of it, trailing blanks dropped."""
+    `column`: the first later non-blank line at or left of it, trailing blanks dropped.
+    A key's list may be written at the key's own column (`pass_if_in:` then `- SHIP`)."""
+    own_list = not lines[start].lstrip(" ").startswith("- ")
     end = start + 1
-    while end < len(lines) and (_blank(lines[end]) or _indent(lines[end]) > column):
+    while end < len(lines) and (_blank(lines[end]) or _indent(lines[end]) > column
+                                or (own_list and _indent(lines[end]) == column
+                                    and lines[end].lstrip(" ").startswith("- "))):
         end += 1
     while end - 1 > start and _blank(lines[end - 1]):
         end -= 1
@@ -124,10 +128,15 @@ def _child_column(lines: list[str], lo: int, hi: int) -> int | None:
 
 
 def list_item(lines: list[str], lo: int, hi: int, item_id: str) -> tuple[int, int, int]:
-    """(start, end, key column) of the `- ` item in lines[lo:hi] whose id is `item_id`."""
+    """(start, end, key column) of the `- ` item in lines[lo:hi] whose id is `item_id`.
+    Items sit at the column of the block's first dash; deeper dashes are their lists."""
+    column = None
     for i in range(lo + 1, hi):
         stripped = lines[i].lstrip(" ")
         if not stripped.startswith("- "):
+            continue
+        column = _indent(lines[i]) if column is None else column
+        if _indent(lines[i]) != column:
             continue
         dash = _indent(lines[i])
         end = _end(lines, i, dash)
