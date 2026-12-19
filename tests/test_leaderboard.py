@@ -1071,6 +1071,34 @@ def test_a_verdict_changed_by_the_reviewer_is_marked_beside_the_row():
     assert note in "\n".join(lb._generations_markdown([luna]))
 
 
+def test_verdicts_changed_by_the_key_review_are_marked_with_both_graders():
+    """NEXT_VERSION §18i: the two registered successions whose verdict changed
+    between v4.11 and v4.12 are marked "changed with the key review (v4.12)",
+    with the earlier verdict and both graders' results, never as a correction."""
+    pairs = {("gpt-6.1-sol", "gpt-6.2-sol"): ("−1.6 [−3.4, +0.2]", "−1.3 [−4.0, +1.3]"),
+             ("minimax-m3", "minimax-m4"): ("+6.7 [+3.7, +9.7]", "+3.8 [+0.2, +7.5]")}
+    for key, (panel, wordmatch) in pairs.items():
+        change = lb.VERDICT_CHANGED[key]
+        assert "changed with the key review (v4.12)" in change
+        assert "v4.11" in change and panel in change and wordmatch in change
+        assert "correct" not in change.lower()
+    # v4.11's Holm p for GPT-6.1 Sol over GPT-6.2 Sol is 0.049988: printed so it reads as under 0.05.
+    sol = lb.VERDICT_CHANGED[("gpt-6.1-sol", "gpt-6.2-sol")]
+    assert "Holm p 0.04999" in sol and "Holm p 0.050)" not in sol
+
+
+def test_version_change_note_puts_the_claim_loss_before_the_rise():
+    """Sceptic audit B5/B18 (v4.12): the claim loss comes before the rise, the rise is
+    explained by what a loosening review does, and three models agreeing is not
+    presented as what would verify a change."""
+    note = lb.VERSION_CHANGE_NOTE
+    assert note.index("no longer holds") < note.index("Every current model rose")
+    assert "loses the fewest" in note and "must" not in note
+    assert "No person checked any change" in note
+    assert "three models agreeing would not make one" in note
+    assert ", so the changes are disagreements" not in note
+
+
 def test_graders_that_agree_are_shown_and_counted_as_agreeing():
     p = _wordmatch(_registered_downgrade(), -0.031, -0.055, -0.008, 0.01)
     assert not lb._grader_split(p)
@@ -1202,6 +1230,11 @@ def test_key_review_judges_named_and_ranks_dated():
             assert judge in slot
         assert dated in slot
         assert slot.count("ranked second to fourth") == slot.count(dated)
+    # v4.12's review read every key with three judges from the three labs at the
+    # top of the board; the hero names them too (NEXT_VERSION §18p).
+    for judge in ("Claude Opus 5.5", "GPT-6.2 Astra", "Gemini 4 Carbon"):
+        assert judge in lb.HERO_DISCLOSURE.split("v4.10")[0]
+    assert "v4.12" in lb.HERO_DISCLOSURE
 
 
 def _dim_pair(prev_dims, curr_dims):
@@ -2318,7 +2351,9 @@ def test_version_change_note_quotes_the_ledger_fall_range():
     assert quoted in note
     assert f"What changed in {latest['version']}" in lb.VERSION_CHANGE_NOTE
     # v4.11 changes a reviewer and corrects no published result, so its note points to
-    # FINDINGS where earlier notes pointed to CORRECTIONS (NEXT_VERSION §17d).
+    # FINDINGS where earlier notes pointed to CORRECTIONS (NEXT_VERSION §17d); so does
+    # v4.12, whose changes are disagreements between models, not corrections.
+    assert "correction" not in lb.VERSION_CHANGE_NOTE.lower().replace("not verified corrections", "")
     for doc in ("FINDINGS.md", "RELEASES.md"):
         assert f'{lb.REPO_URL}/blob/main/{doc}' in lb.VERSION_CHANGE_NOTE
 

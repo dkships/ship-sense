@@ -1,0 +1,21 @@
+{
+  "BENCHMARK_CARD.md": "2334adbe1ade611065fa61e42e325cc266801e9845f58f96ffaa61acfdd39ee0",
+  "CONTRIBUTING.md": "3a2e6cc0f98931f3c0781a0071e28be34b2f48a99d261b71b922f387ba8d707a",
+  "FINDINGS.md": "3acd60200b00734986391f5696dbbd7e62f2157020d3eced29a8693575000f4d",
+  "METHODOLOGY.md": "22a198ced46ec019790f094f5b9e38301dbc2a3b29e07d1a01d0c0c47b15e027",
+  "README.md": "5178ab115c03ea23dcedd781a29c73ae8aaf5ff3805dbd9deeee9fd08c6834da",
+  "RUBRICS.md": "4abb86f7bf8c99a65edd99175b61f84b55f0e5d7a87837fd07f11607b68fdd46",
+  "docs/card.png": "8186179a50ef968411c8ad4e28178b5e1cfbed557d4c032e5d1025716cbecd10",
+  "docs/card.svg": "ddd65e4a571fc7e24a79330cc1ddd868d90941a82df6a8dee4216084d0330a3b",
+  "docs/favicon.svg": "85e85de867a641630b82db4fe5e89c69c546cbff41402d71680e040b4be7e8f2",
+  "docs/field.svg": "71e67a6f58cb80c4e651adf03ddad2411499b1dadccacdc9ab2a4e54366552d9",
+  "docs/generations.svg": "c147591d63ab83af6510ccdb5a72cd3547afbb0101e003f641c38c213a5ec3a4",
+  "docs/index.html": "9acae89e7bb4f91f3a6b80ee48a58c7a5c478c01dffacd0d6b83a62d0438e6b8",
+  "docs/pairwise-wordmatch.json": "e81badea688fc766c5edabc5efdb141e708eedeac95b343e0f2d8aafb9ec040d",
+  "docs/pairwise.json": "7c609179547a6f4be928f6fd54d7c4210c37d37ef522f7248e504f2596996891",
+  "docs/progression.svg": "22dece4d5b5e008006daae81f565d8f33f20e40b4320fc973b0dd278f68caa0b",
+  "docs/weights.svg": "d92c50322e00b0ac31ce191ca9518cc943c796f2278f649ad6b036db5c5334fc",
+  "leaderboard.json": "b7e7c0c0b5034744ad19e8485eef463f6218ed45f079e55117c35ec1adc56877",
+  "previews.json": "387d84d2eaee615f502d006216b9128347943311ae372192c3b3954ee1a0009f",
+  "previews_round2.json": "b01246b6229ac07232161e54b8149720856c83e65beaf196c2c5f8c2c2454af9"
+}

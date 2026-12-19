@@ -311,8 +311,18 @@ def test_seed_refuses_a_model_in_two_sources(tmp_path, monkeypatch):
 
 # --- on the private run dirs, where they exist (no call) -----------------------------------------
 BOARD = [kr.ROOT / "outputs" / r / "panel" / "mid-board" / "verdicts.json" for r in seed.SOURCES]
-private = pytest.mark.skipif(not all(p.exists() for p in BOARD) or not kr.LOSSES_SAMPLE.exists(),
-                             reason="private run dirs not present")
+V412_MARKS = ("v4.12", "v4_12")                # what v4.12's decisions write into a key
+
+
+def _bank_has_v412() -> bool:
+    """True once v4.12's decisions are in the keys. The two tests below read the v4.11 board
+    against the bank it was graded on, so they hold only before that."""
+    return any(mark in path.read_text() for path in (kr.ROOT / "keys").glob("*.yaml") for mark in V412_MARKS)
+
+
+private = pytest.mark.skipif(not all(p.exists() for p in BOARD) or not kr.LOSSES_SAMPLE.exists()
+                             or _bank_has_v412(),
+                             reason="private run dirs not present, or the keys already carry v4.12's decisions")
 
 
 @private
