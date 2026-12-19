@@ -33,7 +33,7 @@ CASE_SCOPES = (CASE_SCOPE_ALL, CASE_SCOPE_OFFICIAL, CASE_SCOPE_EXAMPLES)
 # Restraint call moves out of `labels` into a dated exclusion block instead.
 UNGRADED = "ungraded"
 INITIAL_UNGRADED = "initial_ungraded"
-EXCLUSION_BLOCKS = ("excluded_v4_8", "excluded_v4_10")
+EXCLUSION_BLOCKS = ("excluded_v4_8", "excluded_v4_10", "excluded_v4_12")
 EXCLUSION_REASON = "reason"
 
 
