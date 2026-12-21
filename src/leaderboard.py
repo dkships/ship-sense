@@ -3832,7 +3832,7 @@ _PROG_ROLE_NOTE = ("lab-colored marks set a new best on their panel; gray marks 
 # no code: the chart's one-line takeaway (placeholder until the copy pass) and
 # the unit its vertical scale is read in.
 PROGRESS_TAKEAWAY = ("Among models still callable, the best score by release date rose from 52.5 "
-                     "(GPT-4o mini, July 2024) to 96.8 (Claude Fable 5.2, November 2026). Before "
+                     "(GPT-4o mini, July 2024) to 97.1 (Claude Opus 5.6, December 2026). Before "
                      "late September 2025 every plotted model is OpenAI's, and a running best rises "
                      "and flattens on its own, so the shape shows neither a speed-up nor a "
                      "slowdown.")
@@ -4445,7 +4445,7 @@ def _value_callout(ranked: list[dict]) -> str:
             f'A token price is not the cost of an answer: these models write very different '
             f'amounts, so compare the cost of a full run (README, FINDINGS). By list price, '
             f'{escape(cheap["label"])} is the least expensive model whose rank range '
-            f'includes #1, at {_fmt_price(cheap["price_in"])}/'
+            f'includes #1 under the reviewer panel, at {_fmt_price(cheap["price_in"])}/'
             f'{_fmt_price(cheap["price_out"])} per 1M tokens; {escape(_dear_phrase(dear))} '
             f'the most expensive at {_fmt_price(dear[0]["price_in"])}/'
             f'{_fmt_price(dear[0]["price_out"])}. This board measures product judgment only, '
@@ -4462,7 +4462,7 @@ def _value_callout_md(ranked: list[dict]) -> str:
     return (f"> **Choosing a model?** A token price is not the cost of an answer: these "
             f"models write very different amounts, so compare the cost of a full run "
             f"(\"Which model should I use?\" above). By list price, {cheap['label']} is the "
-            f"least expensive model whose rank range includes #1, at "
+            f"least expensive model whose rank range includes #1 under the reviewer panel, at "
             f"{_fmt_price(cheap['price_in'])}/{_fmt_price(cheap['price_out'])} per 1M tokens; "
             f"{_dear_phrase(dear)} the most expensive at "
             f"{_fmt_price(dear[0]['price_in'])}/{_fmt_price(dear[0]['price_out'])}. "
@@ -4578,23 +4578,28 @@ VERSION_CHANGE_NOTE = (
     "landmine descriptions were reworded. Claude Fable 5.2's registered claim over Claude "
     "Opus 5.5 no longer holds under the reviewer panel (+1.4 [\u22120.3, +3.0]; it held on "
     "v4.11) and, as on v4.11, is not separated under the word-match grader. Every current "
-    "model rose, by 0.4 to 1.2 points. A review that can only add a label, stop grading a "
-    "check or loosen a description raises a model only where it loses credit, and Claude "
-    "Fable 5.2, which loses the fewest checks, rose 0.4, the second smallest rise. It still "
-    "has the top score. Five of the 24 current models could rank first. Three of the 27 "
-    "registered comparisons changed their verdict. The keys were written with Claude "
+    "model rose, by 0.4 to 1.2 points, at release on December 18. A review that can only add "
+    "a label, stop grading a check or loosen a description raises a model only where it loses "
+    "credit, and Claude Fable 5.2, which then lost the fewest checks, rose 0.4, the second "
+    "smallest rise. At release it had the top score, five of the 24 models then current could "
+    "rank first, and three of the 27 comparisons then registered had changed their verdict. "
+    "Since December 21 Claude Opus 5.6 has the top score. It is not separated from Claude "
+    "Fable 5.2 under either grader, the word-match grader gives Fable 5.2 the higher score, "
+    "and five of the 24 current models could rank first. The keys were written with Claude "
     "models, and the Anthropic judge disputed far fewer of them than the other two (1.4% "
     "against 28.4% and 8.0%). No person checked any change: they are disagreements between "
     "models, not verified corrections, and three models agreeing would not make one. The "
     "lead agent that wrote the review's rules is Claude Fable 5.2, the model with the top "
-    "score. Details in "
+    "score at release. Details in "
     f'<a href="{REPO_URL}/blob/main/RELEASES.md">RELEASES</a> and '
     f'<a href="{REPO_URL}/blob/main/FINDINGS.md#what-v412-changed">FINDINGS</a>.')
 
 # The hero's one-line disclosure, under the byline. Version copy, like
-# VERSION_CHANGE_NOTE: a test holds the model it names to the ledger's first.
+# VERSION_CHANGE_NOTE: a test holds the model it gives the top score to the ledger's.
 HERO_DISCLOSURE = (
-    "Built mostly by AI agents led by Claude Fable 5.2, the model with the top score. "
+    "Built mostly by AI agents led by Claude Fable 5.2. Claude Opus 5.6, from the same lab, "
+    "has the top score; the two are not separated under either grader, and the word-match "
+    "grader gives Fable 5.2 the higher score. "
     "v4.12's key review was judged by Claude Opus 5.5, GPT-6.2 Astra and Gemini 4 Carbon, "
     "from the three labs at the top of the board, and v4.10's by Claude Opus 5.5, GPT-6 "
     "Astra and Gemini 4 Argon, the models ranked second to fourth when v4.10 was released: see "
