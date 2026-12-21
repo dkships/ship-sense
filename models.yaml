@@ -167,6 +167,55 @@ models:
     batch_discount: 0.5
     price_verified: "2026-10-24"
     price_source: "https://platform.claude.com/docs/en/about-claude/pricing"
+  # Claude Opus 5.6 and Claude Sonnet 5.6: released together and added 2026-12-21
+  # (anthropic.com/claude-opus-5-6-and-sonnet-5-6, "Published Dec 21, 2026": "available
+  # today on all platforms"; each model page says "Released December 21, 2026"; release
+  # notes heading "December 21, 2026"). Stable ids, no preview label, no dated snapshot
+  # ("Every Claude model ID is a pinned snapshot"). Models API created_at
+  # 2026-12-21T00:00:00Z for both; each id answers as itself on this key
+  # (notes/claude56-2026-12-21/facts_probe.out).
+  # Each takes its predecessor's slot at the same price. Anthropic's words: "how Claude
+  # Opus 5.6 and Claude Sonnet 5.6 compare with their predecessors", "Both models are
+  # priced the same as their predecessors"; the 5.5 model pages now say "Claude Opus 5.5
+  # is a legacy model; Claude Opus 5.6 is the current Opus model" and the same for
+  # Sonnet. Both 5.5 models stay served (deprecations page: Active, retirement not sooner
+  # than September 22 and September 28, 2027). The labels carry the version, so
+  # `_lineage` retires "Claude Opus 5.5" and "Claude Sonnet 5.5" from the current models
+  # with no declaration, and each succession is tested once, as its own family of one.
+  # NO CLAIM PAIR (note in hypotheses.yaml, v4.12 block): the post's general lines name
+  # only each model's own predecessor, which is the succession pair. Claude Mythos 5.2,
+  # which is not on the board, is named in a customers' statement about finding software
+  # vulnerabilities; Claude Fable 5.2, GPT-6.3 Astra, GPT-6.2 Sol, Gemini 4 Neon and
+  # Gemini Helium appear only in benchmark tables and chart captions.
+  # Shipped defaults on the Claude API: adaptive thinking always on (a request that
+  # turns it off returns 400), effort `medium` for both. Opus 5.5's default is also
+  # `medium`, so that pair is like for like. Sonnet 5.5's default is `high`, so Sonnet
+  # 5.6 against Sonnet 5.5 compares the two models each at its own shipped default, a
+  # model and default-effort difference together (the Opus 5.5 against Opus 5
+  # precedent). We send no effort and no thinking setting. Thinking counts toward
+  # max_tokens. A structured reply can end with stop_reason "schema_enforcement_failed";
+  # the batch reader reports it as an error and the request is asked again (b03e6b4).
+  # Context 1M, max output 128,000. Weights not released.
+  - name: claude-opus-5-6
+    provider: anthropic
+    id: claude-opus-5-6
+    label: "Claude Opus 5.6"        # spaced so `_lineage` reads version 5.6 and retires "Claude Opus 5.5"
+    released: "2026-12-21"       # anthropic.com/claude-opus-5-6-and-sonnet-5-6 + model page
+    price_in: 4                  # same $4/$20 slot as Opus 5.5; cache read $0.20 (0.05x)
+    price_out: 20
+    api: messages
+    structured_outputs: true
+    max_tokens: 8192             # rule 1 probe 2026-12-21, after the registration commit (049402b)
+                                 # and before any scored answer: live at 32,768 on the five cases
+                                 # Claude Opus 5.5 answered at greatest length on the v4.12 board.
+                                 # Peak 3,741 output tokens, thinking included (all five ended
+                                 # "end_turn" and parsed) = 46% of 8,192, inside the 70% bar, so
+                                 # the first step stands. The same cap as Claude Opus 5.5's
+                                 # (notes/claude56-2026-12-21/sizing_probe_opus.out)
+    batch_supported: true        # probed against the Batch API 2026-12-21, not the docs
+    batch_discount: 0.5          # (notes/claude56-2026-12-21/batch_probe.out; haiku 4.5 control)
+    price_verified: "2026-12-21"
+    price_source: "https://platform.claude.com/docs/en/about-claude/pricing"
   - name: claude-opus-5-5
     provider: anthropic
     id: claude-opus-5-5
@@ -254,6 +303,28 @@ models:
     batch_supported: true        # probed 2026-10-23 against the Batch API, not the docs
     batch_discount: 0.5
     price_verified: "2026-10-24"
+    price_source: "https://platform.claude.com/docs/en/about-claude/pricing"
+  # Claude Sonnet 5.6: see the note above claude-opus-5-6 (one launch, 2026-12-21).
+  - name: claude-sonnet-5-6
+    provider: anthropic
+    id: claude-sonnet-5-6
+    label: "Claude Sonnet 5.6"      # spaced so `_lineage` reads version 5.6 and retires "Claude Sonnet 5.5"
+    released: "2026-12-21"       # anthropic.com/claude-opus-5-6-and-sonnet-5-6 + model page
+    price_in: 2                  # same $2/$10 slot as Sonnet 5.5; cache read $0.10 (0.05x)
+    price_out: 10                # Shipped default effort `medium` (Sonnet 5.5: `high`).
+    api: messages
+    structured_outputs: true
+    max_tokens: 8192             # rule 1 probe 2026-12-21, after the registration commit (049402b)
+                                 # and before any scored answer: live at 32,768 on the five cases
+                                 # Claude Sonnet 5.5 answered at greatest length on the v4.12 board.
+                                 # Peak 3,087 output tokens, thinking included (all five ended
+                                 # "end_turn" and parsed) = 38% of 8,192, inside the 70% bar, so
+                                 # the first step stands. Claude Sonnet 5.5 runs at 32,768: its
+                                 # own longest answer was 5,765 tokens
+                                 # (notes/claude56-2026-12-21/sizing_probe_sonnet.out)
+    batch_supported: true        # probed against the Batch API 2026-12-21, not the docs
+    batch_discount: 0.5          # (notes/claude56-2026-12-21/batch_probe.out; haiku 4.5 control)
+    price_verified: "2026-12-21"
     price_source: "https://platform.claude.com/docs/en/about-claude/pricing"
   - name: claude-sonnet-5-5
     provider: anthropic

@@ -47,6 +47,15 @@ BATCH_HTTP_TIMEOUT_S = 120.0
 EFFORT_LEVELS = ("none", "low", "medium", "high", "xhigh", "max")
 EFFORT_PROVIDERS = ("anthropic", "openai")
 
+# Claude Opus 5.6 and Claude Sonnet 5.6 can end a structured reply with this stop
+# reason when the output never matched the schema. The batch result is still
+# "succeeded" and billed, and its text can be empty or cut short. Anthropic's docs
+# say to discard the reply and send the request again, so the reader reports it as
+# an error: nothing is merged or graded, and the next stage asks again.
+# https://platform.claude.com/docs/en/build-with-claude/structured-outputs/output-that-never-matches
+SCHEMA_FAILED_STOP = "schema_enforcement_failed"
+SCHEMA_FAILED_ERROR = "reply never matched the schema; discarded and asked again"
+
 
 def _anthropic_client() -> Any:
     import anthropic
@@ -545,6 +554,15 @@ def _result_from_line(provider: str, cfg: dict, line: dict) -> tuple[str, provid
             )
         message = result.get("message") or {}
         usage = providers.normalize_usage(message.get("usage"))
+        if message.get("stop_reason") == SCHEMA_FAILED_STOP:
+            return cid, providers.ProviderResult(
+                text="", provider="anthropic", model=message.get("model") or cfg["id"],
+                run_mode="batch", request_id=message.get("id"),
+                finish_reason=SCHEMA_FAILED_STOP, usage=usage,
+                cost_usd=providers.estimate_cost_usd(cfg, usage, "batch"),
+                structured_output="json_schema", error=SCHEMA_FAILED_ERROR,
+            )
+
         return cid, providers.ProviderResult(
             text=_anthropic_text(message),
             provider="anthropic",

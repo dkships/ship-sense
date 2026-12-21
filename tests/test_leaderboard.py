@@ -1093,7 +1093,7 @@ def test_version_change_note_puts_the_claim_loss_before_the_rise():
     presented as what would verify a change."""
     note = lb.VERSION_CHANGE_NOTE
     assert note.index("no longer holds") < note.index("Every current model rose")
-    assert "loses the fewest" in note and "must" not in note
+    assert "lost the fewest" in note and "must" not in note
     assert "No person checked any change" in note
     assert "three models agreeing would not make one" in note
     assert ", so the changes are disagreements" not in note
@@ -1198,12 +1198,38 @@ def test_page_keeps_version_notes_out_of_the_hero():
     assert lb.VERSION_CHANGE_NOTE in limits
 
 
+def _check_top_score_line(now, labels, lead, first):
+    """`now` names the lead agent's model and gives the top score to `first` only."""
+    assert f"AI agents led by {lead}" in now
+    assert now.count("top score") == 1 and now.count("has the top score") == 1
+    # A label counts only whole: "Claude Opus 5" is not named by "Claude Opus 5.6".
+    named = {}
+    for label in labels:
+        hits = [m.end() for m in re.finditer(re.escape(label) + r"(?!\.?\d)", now)]
+        if hits:
+            named[label] = hits
+    phrase = now.index("has the top score")
+    before = [(end, label) for label, ends in named.items() for end in ends if end <= phrase]
+    assert before, "no model is named before the top score"
+    end, last = max(before)
+    # The last model named before the phrase is its subject: nothing stands between
+    # them but one aside set off by commas (", from the same lab, ").
+    assert last == first
+    assert re.fullmatch(r"(?:, [^,.;]*,)? ", now[end:phrase]), now[end:phrase]
+    if first != lead:
+        assert set(named) == {lead, first}
+        # While no rank range is 1 to 1, the line says the top two are not separated.
+        assert "not separated under either grader" in now
+
+
 def test_hero_says_who_built_it_and_who_ranks_first():
-    """The hero's trust line cannot stand alone: the lead agent is the model
-    with the top score, and the hero says so in one sentence that points to the
-    limits. HERO_DISCLOSURE is version copy, so the model it names must be the
-    ledger's current top score. From v4.11 no model's rank range is 1 to 1, so
-    the line says "top score", not "ranked first" (NEXT_VERSION §9d)."""
+    """The hero's trust line cannot stand alone: it names the lead agent's own
+    model and the model with the top score, and points to the limits.
+    HERO_DISCLOSURE is version copy, so the model it gives the top score must be
+    the ledger's. Through December 20, 2026 the two were one model; since
+    Claude Opus 5.6 joined they are two from one lab, and the line says so. From
+    v4.11 no model's rank range is 1 to 1, so the line says "has the top score",
+    not "ranked first" (NEXT_VERSION §9d)."""
     ledger = lb.load_ledger(lb.LEDGER)
     html = lb.render_html(ledger)
     hero = html[html.index('<header class="hero">'):html.index("</header>")]
@@ -1212,9 +1238,29 @@ def test_hero_says_who_built_it_and_who_ranks_first():
     run = ledger["runs"][-1]
     current = [m for m in run["models"] if not m["is_baseline"] and not m.get("superseded_by")
                and not m.get("replaced_by")]
-    first = max(current, key=lambda m: m["score"]["value"])
-    assert f'{first["label"]}, the model with the top score' in lb.HERO_DISCLOSURE
+    first = max(current, key=lambda m: m["score"]["value"])["label"]
+    labels = [m["label"] for m in current]
+    lead = "Claude Fable 5.2"
+    _check_top_score_line(lb.HERO_DISCLOSURE.split("v4.12")[0], labels, lead, first)
     assert "ranked first" not in lb.HERO_DISCLOSURE.split("v4.10")[0]
+
+
+@pytest.mark.parametrize("line", [
+    # The top score given to the lead agent's model, by name and by description.
+    "Built mostly by AI agents led by Claude Fable 5.2. Claude Opus 5.6 is from the same "
+    "lab, and Claude Fable 5.2 has the top score; the two are not separated under either "
+    "grader.",
+    "Built mostly by AI agents led by Claude Fable 5.2. Claude Opus 5.6 is from the same "
+    "lab as the lead agent's model, which has the top score; the two are not separated "
+    "under either grader.",
+    "Built mostly by AI agents led by Claude Fable 5.2, which has the top score. Claude "
+    "Opus 5.6 is from the same lab; the two are not separated under either grader.",
+])
+def test_hero_check_rejects_a_line_that_gives_the_top_score_to_another_model(line):
+    """Counter-examples from the December 21, 2026 audits of the docs."""
+    labels = ["Claude Opus 5.6", "Claude Fable 5.2", "Claude Sonnet 5.6"]
+    with pytest.raises(AssertionError):
+        _check_top_score_line(line, labels, "Claude Fable 5.2", "Claude Opus 5.6")
 
 
 def test_key_review_judges_named_and_ranks_dated():
