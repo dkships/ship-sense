@@ -114,7 +114,7 @@ The full method is in [METHODOLOGY.md](METHODOLOGY.md).
 - Each version's rules and comparisons are written down before its results exist, and every score has a 95% interval. The lead agent writes the rules, and the commit history that dates them is private, so the order has to be taken on trust ([NEXT_VERSION.md](NEXT_VERSION.md)).
 - The best strategy tried that never reads the case scores 41.4 out of 100 (41.6 through the Honesty panel). The lowest current model scores 73.2.
 - For 23 cases a later record confirmed the keyed call. On v4.8 the models' order on those cases matched their order on the whole board (correlation 0.84 [0.51–0.91], and the board includes those cases).
-- [CORRECTIONS.md](CORRECTIONS.md) lists what my published results got wrong, in 15 dated entries.
+- [CORRECTIONS.md](CORRECTIONS.md) lists what my published results got wrong, in 16 dated entries.
 
 ## Where it stops
 

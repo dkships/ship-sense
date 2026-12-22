@@ -1321,6 +1321,45 @@ def test_hero_says_who_built_it_and_who_ranks_first():
     assert "ranked first" not in lb.HERO_DISCLOSURE.split("v4.10")[0]
 
 
+CEILING_BAR = 0.90
+COUNT_WORDS = {4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten"}
+
+
+def _limit(heading: str) -> str:
+    """The one LIMITATIONS entry that opens with this bold heading."""
+    found = [x for x in lb.LIMITATIONS if x.startswith(f"**{heading}")]
+    assert len(found) == 1, heading
+    return found[0]
+
+
+def test_limits_state_the_current_lineups_figures():
+    """Two limits state figures of the current lineup in the present tense, so a
+    model add can leave them behind: from December 21 to the fix the page gave
+    the release-day range (1.9 to 5.6) and count (six) while every other doc
+    gave the current ones. The detectable-gap range and median come from the
+    published pairwise records, the count from the ledger's skill scores."""
+    ledger = lb.load_ledger(lb.LEDGER)
+    run = ledger["runs"][-1]
+    current = lb._current_ranked(run)
+    names = {m["name"] for m in current}
+    records = lb._pairwise_bundle(run["run_id"])["records"]
+    gaps = sorted(r["mde"] * 100 for r in records if r["a"] in names and r["b"] in names)
+    assert len(gaps) == len(names) * (len(names) - 1) // 2
+    mid = len(gaps) // 2
+    median = (gaps[mid - 1] + gaps[mid]) / 2 if len(gaps) % 2 == 0 else gaps[mid]
+
+    power = _limit("Limited power")
+    assert f"about {gaps[0]:.1f} to {gaps[-1]:.1f} points" in power
+    assert f"median {median:.1f} on the {run['version']} board" in power
+
+    above = [m for m in current
+             if all(m[d]["value"] > CEILING_BAR for d in ("restraint", "honesty", "conviction"))]
+    word = COUNT_WORDS[len(above)]
+    ceiling = _limit("Near the ceiling")
+    assert f"{word} current models score above 0.90" in ceiling
+    assert f"all {word.lower()} get full credit" in ceiling
+
+
 @pytest.mark.parametrize("line", [
     # The top score given to the lead agent's model, by name and by description.
     "Built mostly by AI agents led by Claude Fable 5.2. Claude Opus 5.6 is from the same "
