@@ -217,7 +217,8 @@ def test_page_fonts_are_self_hosted_with_their_licences():
         assert (lb.DOCS / "fonts" / url).exists(), url
     families = {re.search(r'font-family:"?([^";]+)"?', f).group(1) for f in faces}
     assert families == {"Barlow Semi Condensed", "B612", "Public Sans"}
-    # Newsreader is the share card's face; its files and licence still ship.
+    # Newsreader was the share card's face until December 22, 2026; its file and
+    # licence still ship.
     for licence in ("OFL-Newsreader.txt", "OFL-PublicSans.txt", "OFL-B612.txt",
                     "OFL-BarlowSemiCondensed.txt"):
         assert "SIL Open Font License" in (lb.DOCS / "fonts" / licence).read_text()
@@ -1977,16 +1978,33 @@ def test_readme_board_keeps_a_column_only_when_rows_differ():
     assert "| $/M in/out | Items |" in md and "40/50 ⚠" in md
 
 
+def _card_band(svg):
+    """(top, bottom) of the yellow band under the card's rows."""
+    band = re.search(r'<rect x="[\d.-]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)" '
+                     + re.escape(f'fill="{lb._CARD_BAND}"'), svg)
+    return float(band.group(1)), float(band.group(1)) + float(band.group(2))
+
+
 def test_card_leads_with_the_finding_in_embedded_fonts(tmp_path, monkeypatch):
-    """Card v3: the finding is the serif headline, the top group's intervals
-    are drawn on one labelled scale, the frontier is ink (no accent hue that
-    reads as a lab's), and the fonts travel inside the file."""
+    """Card v3: the finding is the headline, the top group's intervals are
+    drawn on one labelled scale, the frontier is ink (no accent hue that reads
+    as a lab's), and the fonts travel inside the file. From December 22, 2026
+    the card is set in the page's faces: words in one, figures in the other."""
     ledger = _tied_top_ledger(tmp_path, monkeypatch, n_models=6, n_top=3)
     svg = lb.render_card_svg(ledger)
-    assert svg.count("@font-face") == len(lb._FONT_FACES)
-    assert "src:url(data:font/woff;base64," in svg
-    head = re.search(r'<text[^>]*font-family="Newsreader[^"]*"[^>]*>([^<]+)<', svg)
+    assert svg.count("@font-face") == len(lb._CARD_FACES) == len(lb._PAGE_FACES)
+    assert svg.count("src:url(data:font/woff2;base64,") == len(lb._CARD_FACES)
+    head = re.search(r'<text[^>]*font-family="\'Barlow Semi Condensed\'[^"]*" '
+                     rf'font-size="{lb._CARD_HEAD_PX}"[^>]*>([^<]+)<', svg)
     assert head and head.group(1) == escape(lb.CARD_TIE_LINE.format(n=3, m=6))
+    faces = set(re.findall(r'font-family="([^"]+)"', svg))
+    assert faces == {lb._CARD_WORDS, lb._CARD_FIGURES}
+    # Every score, tick and date is a figure; no word is.
+    figures = re.findall(rf'font-family="{re.escape(lb._CARD_FIGURES)}"[^>]*>([^<]+)<', svg)
+    assert figures and all(re.search(r"\d", f) for f in figures)
+    # The card wears the page's ground, and its rows the page's yellow.
+    assert f'<rect width="{lb.CARD_W}" height="{lb.CARD_H}" fill="{lb._PAGE_TOKENS["ground"]}"/>' in svg
+    assert lb._CARD_BAND == lb._PAGE_TOKENS["zone-t"]
     # One interval bar per top-group model; a group this short draws them at
     # the tall stroke.
     assert svg.count(f'stroke-width="{lb._CARD_TALL_CI_W:g}"') == 3
@@ -2011,14 +2029,13 @@ def test_a_short_card_group_fills_the_column_in_larger_type():
     """With 3 contenders the band still ended ~150 px above the footer while
     the chart ran on: a group of 5 or fewer now fills down to the chart's plot
     bottom, its ticks on the chart's date baseline, in the next type steps up
-    (names 24, scores 26) with heavier marks; a longer group keeps 22 px."""
+    (names and scores 28) with heavier marks; a longer group keeps 22 px."""
     def rows(n):
         group = [_fake_model(f"m{i}", f"Model {i}", "openai", 94.0 - i * 0.3) for i in range(n)]
         return lb._card_rows(group)
 
     def band_bottom(svg):
-        m = re.search(r'<rect [^>]*y="(\d+)" [^>]*height="([\d.]+)"', svg)
-        return float(m.group(1)) + float(m.group(2))
+        return _card_band(svg)[1]
 
     def size(svg, text):
         return float(re.search(r'font-size="([\d.]+)"[^>]*>' + re.escape(text) + "<",
@@ -2026,8 +2043,8 @@ def test_a_short_card_group_fills_the_column_in_larger_type():
 
     short = rows(3)
     assert band_bottom(short) == lb._CARD_PLOT_BOTTOM
-    assert size(short, "Model 0") == lb._CARD_CHART_TITLE_PX
-    assert size(short, "94.0") == lb._CARD_TITLE_PX
+    assert size(short, "Model 0") == size(short, "94.0") == lb._CARD_TALL_PX
+    assert lb._CARD_TALL_PX > lb.CARD_MIN_FONT_PX
     tick_y = re.search(r'y="([\d.]+)" text-anchor="middle"[^>]*>95<', short).group(1)
     assert float(tick_y) == lb._CARD_PLOT_BOTTOM + lb._CARD_DATE_GAP
     widths = {float(w) for w in re.findall(r'stroke-width="([\d.]+)" stroke-linecap', short)}
@@ -2038,18 +2055,18 @@ def test_a_short_card_group_fills_the_column_in_larger_type():
 
 
 def test_card_headline_shrinks_to_fit_a_longer_line():
-    """The headline is one serif line across the card; a longer line (a run
+    """The headline is one line across the card; a longer line (a run
     without rank ranges) is set smaller rather than run off the edge."""
     size = lambda line: int(re.search(r'font-size="(\d+)"[^>]*>' + re.escape(escape(line)),
                                       lb._card_head(line)).group(1))
     assert size(lb.CARD_TIE_LINE.format(n=9, m=20)) == lb._CARD_HEAD_PX
     long_line = lb.CARD_NO_RANKS_LINE
     assert lb.CARD_MIN_FONT_PX <= size(long_line) < lb._CARD_HEAD_PX
-    assert len(long_line) * size(long_line) * lb._CARD_SERIF_EM <= lb.CARD_W - 2 * lb._CARD_PAD
+    assert len(long_line) * size(long_line) * lb._CARD_CHAR_EM <= lb.CARD_W - 2 * lb._CARD_PAD
 
 
 def test_card_pitch_wraps_safely_up_to_120_characters(monkeypatch):
-    """The pitch is one 22 px line while it fits. A longer one (up to ~120
+    """The pitch is one line while it fits. A longer one (up to ~120
     characters and beyond) flows in after the title and onto the pitch line,
     split into two balanced lines that both fit the card, so the headline and
     everything under it keep their places."""
@@ -2062,9 +2079,9 @@ def test_card_pitch_wraps_safely_up_to_120_characters(monkeypatch):
     assert 115 <= len(pitch) <= 130
     monkeypatch.setattr(lb, "CARD_PITCH", pitch)
     head = lb._card_head("9 of 20 current models could rank #1")
-    first = re.search(r'y="70\.0"[^>]*>' + re.escape(escape(lb.CARD_TITLE))
+    first = re.search(rf'y="{lb._CARD_TITLE_Y:.1f}"[^>]*>' + re.escape(escape(lb.CARD_TITLE))
                       + r'<tspan[^>]*>([^<]+)</tspan>', head)
-    second = re.search(r'y="104\.0"[^>]*>([^<]+)<', head)
+    second = re.search(rf'y="{lb._CARD_PITCH_Y:.1f}"[^>]*>([^<]+)<', head)
     assert first and second
     assert f"{first.group(1)} {second.group(1)}" == escape(pitch)
     title_w = lb._card_width(lb.CARD_TITLE, lb._CARD_TITLE_PX) + lb._CARD_PITCH_GAP
@@ -2487,12 +2504,14 @@ def test_more_than_three_not_separated_shows_two_and_a_count():
 
 def test_the_other_card_states_are_unchanged():
     """The tie and the plain sole states draw exactly what they drew before the
-    muted rows were added (sha256 of the head and rows, taken before the change)."""
+    muted rows were added (sha256 of the head and rows). The card was redrawn in
+    the page's colours and faces on December 22, 2026, and the two hashes were
+    taken again then."""
     tie = _ranked_sole_first(others_reach_one=2)
     tie[0]["rank_hi"] = 4
     sole = _ranked_sole_first(others_reach_one=0)
-    expected = {"tie": "7c35c89153df1d7d4193752db57e841487d034f04278edd07a6aa09a79acfd9c",
-                "sole": "8e1cd13b77aff4d4c87e8d08b3f64ea1af1bc1bfc89a1bbe181dd101daae85b8"}
+    expected = {"tie": "edae864644b9d1f7a6515c2ec8f5bceaa2e8e8b5878017623c6a76a5213311f4",
+                "sole": "8a38b77ce8858d39a766bbaa921f6c8afb3e8244af2a07a0ada8b66ebcf878c8"}
     for name, ranked in (("tie", tie), ("sole", sole)):
         group, line = lb._card_top_group(ranked)
         muted, note = lb._not_separated_rows((lb._sole_first(ranked) or (None, []))[1])
@@ -2567,12 +2586,12 @@ def test_card_note_under_the_muted_rows_leaves_no_empty_band():
     group, _ = lb._card_top_group(ranked)
     muted, note = lb._not_separated_rows(lb._sole_first(ranked)[1])
     svg = lb._card_rows(group, note, muted)
-    band = re.search(r'<rect x="[\d.-]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"', svg)
-    band_top, band_bottom = float(band.group(1)), float(band.group(1)) + float(band.group(2))
-    names = [float(y) for y in re.findall(r'<text x="64.0" y="([\d.]+)"[^>]*font-weight="500"', svg)]
-    note_y = float(re.search(r'<text x="64.0" y="([\d.]+)"[^>]*font-weight="600"[^>]*>'
+    band_top, band_bottom = _card_band(svg)
+    names = [float(re.search(r'<text x="64.0" y="([\d.]+)"[^>]*>' + re.escape(escape(r["label"]))
+                             + "<", svg).group(1)) for r in list(group) + list(muted)]
+    note_y = float(re.search(r'<text x="64.0" y="([\d.]+)"[^>]*>'
                              + re.escape(escape(note[-1])), svg).group(1))
-    above = min(names) - lb._CARD_CHART_TITLE_PX - band_top
+    above = min(names) - lb._CARD_TALL_PX - band_top
     below = band_bottom - note_y
     assert abs(above - below) <= lb.CARD_MIN_FONT_PX
 
