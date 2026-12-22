@@ -5,6 +5,7 @@ hold the committed README block and page section to the committed previews.json.
 """
 import copy
 import json
+import re
 import uuid
 from pathlib import Path
 
@@ -224,7 +225,11 @@ def test_inject_previews_readme_replaces_only_its_block(tmp_path):
 
 
 def test_phone_rules_keep_the_verdict_column():
-    assert "#previews table.ptable th:nth-child(3)" in lb.CSS
+    """No rule may hide a cell of a preview table at any width. (A phone rule once
+    hid every table's third column, and a second one had to bring this one back.)"""
+    hidden = re.findall(r"([^{}]+)\{display:none\}", lb.CSS)
+    assert not [sel for sel in hidden if "nth-child" in sel and ".stack" not in sel]
+    assert not [sel for sel in hidden if "#previews" in sel or ".pextra" in sel]
     assert "#previews table.ptable{min-width:0}" in lb.CSS
 
 

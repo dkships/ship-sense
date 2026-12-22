@@ -37,6 +37,7 @@ import math
 import re
 import textwrap
 from collections import Counter
+from collections.abc import Callable
 import dataclasses
 from dataclasses import dataclass
 from datetime import date
@@ -1610,6 +1611,58 @@ def _baseline_row(m: dict) -> str:
             f'</tr>')
 
 
+_ROW = re.compile(r"<tr\b[^>]*>.*?</tr>", re.S)
+
+
+def _stacked_rows(rows: str, heads: tuple[str, ...]) -> str:
+    """Table rows that can restack where the columns do not fit. Each cell carries
+    its own column heading (data-label), which the stylesheet prints beside the
+    value once the heading row is out of reach, and the explicit roles keep the
+    table a table for assistive tech after its display changes. A spanning row
+    has no column, so its cell gets a role and no label."""
+    def restack(match: re.Match) -> str:
+        row, i = match[0], -1
+
+        def cell(tag: re.Match) -> str:
+            nonlocal i
+            i += 1
+            label = "" if "colspan" in row else f' data-label="{escape(heads[i])}"'
+            return f'<td role="cell"{label}{tag[1]}'
+
+        return re.sub(r"<td\b([^>]*>)", cell, row).replace("<tr", '<tr role="row"', 1)
+
+    return _ROW.sub(restack, rows)
+
+
+def _stacked_heads(heads: tuple[str, ...], tips: dict[str, str] | None = None) -> str:
+    """The heading row of a table built with _stacked_rows."""
+    cells = ""
+    for head in heads:
+        tip = f' title="{(tips or {})[head]}"' if head in (tips or {}) else ""
+        cells += f'<th role="columnheader"{tip}>{escape(head)}</th>'
+    return f'<thead role="rowgroup"><tr role="row">{cells}</tr></thead>'
+
+
+# Column headings, in cell order: printed in the heading row on a wide screen and
+# beside the value on a narrow one, so the two can never disagree.
+_PRICE_HEAD, _RANGE_HEAD = "$/M in/out", "Rank range"
+_SKILL_HEADS = ("Restraint", "Honesty", "Conviction")
+_SCORE_HEAD = "Ship Sense Score (95%\u00a0CI)"
+_BOARD_HEADS = ("#", "Model", "Released", _PRICE_HEAD, _SCORE_HEAD, _RANGE_HEAD, *_SKILL_HEADS)
+_GEN_HEADS = ("#", "Model", "Released", _PRICE_HEAD, _SCORE_HEAD, *_SKILL_HEADS)
+_HISTORY_HEADS = ("Version", "Run", "Models", "Bank", "Top score", "Bank fingerprint",
+                  "What changed")
+_HEAD_TIPS = {_PRICE_HEAD: "USD per 1M tokens",
+              _RANGE_HEAD: "95% rank confidence set from the paired tests"}
+
+
+def _notes_html(paragraphs: list[str]) -> str:
+    """Fine print as separate short paragraphs, set in two columns where there is
+    room. Empty paragraphs are dropped."""
+    body = "\n".join(f'<p class="note">{p.strip()}</p>' for p in paragraphs if p.strip())
+    return f'<div class="notes">\n{body}\n</div>' if body else ""
+
+
 def _section_row(label: str, note: str) -> str:
     return (f'<tr class="section"><td colspan="9">'
             f'<span>{escape(label)}</span>'
@@ -1769,16 +1822,18 @@ _STANDALONE_ONLY_CSS = """
 # Sentence case everywhere; no tracked capitals.
 CSS = _font_face_css() + "\n" + _root_css() + """
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;overflow-x:hidden}
+html{-webkit-text-size-adjust:100%;overflow-x:hidden;scroll-padding-top:64px}
 body{margin:0;background:var(--paper);color:var(--text);font:400 1.125rem/1.6 var(--sans);
--webkit-font-smoothing:antialiased;overflow-x:hidden}
+-webkit-font-smoothing:antialiased;overflow-x:clip}
 .wrap{max-width:1184px;margin:0 auto;padding:0 32px}
 .herogrid>*,.defs>*{min-width:0}
-a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--quiet);
+a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--muted);
 text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 a:focus-visible,.tablewrap:focus-visible,summary:focus-visible,abbr:focus-visible{
 outline:2px solid var(--ink);outline-offset:2px;border-radius:2px}
+/* Inside the link: the bar's edge and the scrolling row would cut an outer ring. */
+.jump a:focus-visible{outline-offset:-2px}
 code{font:.85em var(--mono);background:var(--band);border-radius:3px;padding:.06em .34em}
 b,strong{font-weight:600;color:var(--ink)}
 /* An archived board's banner (archive_banner): a quiet band above the masthead. */
@@ -1786,11 +1841,12 @@ b,strong{font-weight:600;color:var(--ink)}
 font:400 .875rem/1.5 var(--sans);padding:10px 0}
 
 /* ---- header and hero: the finding first ---- */
-.hero{padding:16px 0 0}
-.masthead{display:flex;justify-content:space-between;align-items:center;gap:0 32px;
-flex-wrap:wrap;border-bottom:1px solid var(--rule)}
+/* The section links stay in reach on a long page. Body clips rather than hides its
+   overflow: a hidden one would make it the scroller and unpin the bar. */
+.masthead{position:sticky;top:0;z-index:3;background:var(--paper);border-bottom:1px solid var(--rule)}
+.masthead .wrap{display:flex;justify-content:space-between;align-items:center;gap:0 32px}
 .mark{font:600 1rem/1 var(--sans);color:var(--ink);text-decoration:none;padding:12px 0}
-.jump{display:flex;flex-wrap:wrap;gap:0 20px}
+.jump{display:flex;gap:0 20px}
 .jump a{display:inline-block;padding:12px 0;font:400 .875rem/1 var(--sans);color:var(--muted);
 text-decoration:none}
 .jump a:hover{color:var(--ink)}
@@ -1808,6 +1864,8 @@ text-wrap:pretty}
 
 /* ---- sections ---- */
 section{padding:96px 0 0}
+/* A section's own top padding already clears the pinned bar. */
+section[id]{scroll-margin-top:-64px}
 h2{font:500 1.875rem/1.2 var(--serif);color:var(--ink);margin:0 0 24px}
 h2 .meta{display:block;font:400 .875rem/1.45 var(--sans);color:var(--muted);margin-top:6px}
 h3{font:500 1.375rem/1.3 var(--sans);color:var(--ink);margin:0 0 8px}
@@ -1815,6 +1873,13 @@ h3{font:500 1.375rem/1.3 var(--sans);color:var(--ink);margin:0 0 8px}
 .note{font-size:.875rem;line-height:1.6;color:var(--muted);margin:16px 0 0;max-width:40em;
 text-wrap:pretty}
 .note b{color:var(--text)}
+/* Fine print in short paragraphs: two columns where the page has the room. */
+.notes{margin:20px 0 0}
+.notes .note{margin:0 0 12px;break-inside:avoid}
+.notes+.gdetail{margin-top:28px}
+.gdetail .note+.gcards{margin-top:24px}
+@media(min-width:1001px){.notes{columns:2;column-gap:48px}
+.notes .note{max-width:none}}
 .wlede{color:var(--text);max-width:36em;margin:0 0 24px;text-wrap:pretty}
 #origins{margin-top:40px}
 .origins{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:16px;margin:8px 0 20px}
@@ -1930,12 +1995,12 @@ gap:4px 12px;margin-bottom:10px}
 .gcard .pill{font:600 .875rem/1.35 var(--sans);color:var(--ink)}
 .gcard .pill.none{color:var(--muted);font-weight:500}
 .gcard .gver{font-size:.75rem;color:var(--muted)}
-.gcard .vrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+.gcard .vrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;
 padding:4px 0;color:var(--text)}
-.gcard .vrow .vname{font-size:1rem;min-width:0}
+/* The mark hangs in the name's own indent, so a tag that wraps stays under the name. */
+.gcard .vrow .vname{font-size:1rem;min-width:0;padding-left:calc(9px + .55rem)}
 .gcard .vrow .vname .dot{display:inline-block;width:9px;height:9px;border-radius:50%;
-margin-right:.55rem;vertical-align:.02em}
-.gcard .vrow .vname abbr.avail{display:block;margin:2px 0 0 calc(9px + .55rem)}
+margin-left:calc(-9px - .55rem);margin-right:.55rem;vertical-align:.02em}
 .gcard .vrow .vscore{font-size:1rem;font-variant-numeric:tabular-nums}
 .gcard .vrow.gsucc .vname,.gcard .vrow.gsucc .vscore{color:var(--ink);font-weight:600}
 .gcard .vtag{font-size:.75rem;color:var(--muted);flex:none;margin-left:auto}
@@ -1975,7 +2040,8 @@ flex-wrap:nowrap;gap:12px;padding:14px 0;font:600 1rem/1.4 var(--sans);color:var
 /* The literal glyph, not a CSS "\\25B8" escape: this stylesheet is a Python
    string, and Python eats \\25 as an octal escape before CSS ever sees it. */
 .gdetail>summary::before{content:"▸";color:var(--muted);flex:none;display:inline-block;
-transition:transform .15s ease}
+transition:transform .15s ease;font-size:1.25rem;line-height:1}
+.gdetail>summary:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 .gdetail[open]>summary::before{transform:rotate(90deg)}
 .gdetail>summary .dhint{font-weight:400;font-size:.875rem;color:var(--muted)}
 .gdetail .tablewrap,.gdetail .gcards{margin-top:8px}
@@ -1989,9 +2055,13 @@ transition:transform .15s ease}
 #generations tbody.gpair+tbody.gpair tr.gcur td{border-top:1px solid var(--rule)}
 #generations tbody.gpair tr.gprev .label,
 #generations tbody.gpair tr.gprev .num.big{color:var(--muted)}
-/* Released is the least useful column here; dropping it keeps the table
-   inside the page column at every desktop width. */
-#generations table th:nth-child(3),#generations table td:nth-child(3){display:none}
+/* The relation line wraps here, so all eight columns fit the page column. */
+.gstack .model .provider{white-space:normal}
+@media(min-width:1001px){.gstack th,.gstack td{padding-left:8px;padding-right:8px}}
+/* Just above the restacking width all nine columns fit only with tighter gutters. */
+@media(min-width:1001px) and (max-width:1100px){
+.stack th,.stack td{padding-left:7px;padding-right:7px}
+}
 
 /* ---- head-to-head matrix ---- */
 /* Polarity encoding (win / loss + neutral): a diverging pair, deliberately NOT
@@ -2020,16 +2090,32 @@ table.matrix th.mwins{font:500 .75rem/1 var(--sans);color:var(--muted)}
 /* ---- callout, limits, history ---- */
 .choose{margin:24px 0 0;max-width:36em;color:var(--text);text-wrap:pretty}
 .choose .label{font-weight:600;color:var(--ink);margin-right:.35em}
-.panel{max-width:36em}
 .panel ul{margin:0;padding:0;list-style:none}
-.panel li{padding:16px 0;border-top:1px solid var(--rule);font-size:1rem;line-height:1.6;
+.panel .vchange p{margin:0 0 10px;break-inside:avoid}
+.panel .vchange p:last-child{margin:0}
+.panel li{break-inside:avoid;max-width:40rem;padding:16px 0;border-top:1px solid var(--rule);font-size:1rem;line-height:1.6;
 text-wrap:pretty}
-.panel li:last-child{border-bottom:1px solid var(--rule)}
+@media(min-width:1001px){
+.panel ul{columns:2;column-gap:48px}
+.panel li{max-width:none}
+.panel li.vchange{column-span:all;columns:2;column-gap:48px;padding-bottom:28px}
+}
 td.vnote{color:var(--text);line-height:1.45;min-width:19rem;max-width:30rem}
-.hist td{vertical-align:top}
-.hist td:nth-child(2){white-space:nowrap}
-.hist td:nth-child(4){min-width:11rem}
-.hist .htop{white-space:nowrap}
+/* Run history: one record per version, its facts beside what changed. As a
+   seven-column table the changelog was squeezed to a 19rem strip. */
+.hist,.hist tbody{display:block;min-width:0}
+.hist thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hist tr{display:grid;grid-template-columns:9rem 21rem minmax(0,1fr);gap:0 32px;
+grid-template-rows:repeat(3,auto) 1fr;padding:18px 0;border-top:1px solid var(--rule)}
+.hist tr:hover{background:none}
+.hist td{grid-column:1;padding:2px 0;border:0;color:var(--text)}
+.hist td::before{content:attr(data-label);color:var(--muted);margin-right:.6em}
+.hist td:first-child{font-weight:600;font-size:1rem;line-height:1.25;color:var(--ink)}
+.hist td:first-child::before,.hist .vnote::before{content:none}
+.hist td:nth-child(5){grid-area:1/2}
+.hist td:nth-child(6){grid-area:2/2}
+.hist td:nth-child(4){grid-area:3/2/5}
+.hist .vnote{grid-column:3;grid-row:1/-1;line-height:1.55}
 
 /* ---- footer ---- */
 footer{margin-top:96px;border-top:1px solid var(--rule);padding:32px 0 48px;
@@ -2038,33 +2124,55 @@ footer .wrap{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;
 footer p{margin:6px 0 0;max-width:44em}
 footer .foot-brand{font-weight:600;color:var(--ink)}
 
-/* ---- tablet: the board table drops its least decisive columns first ---- */
-@media(max-width:1100px){
-#leaderboard table th:nth-child(3),#leaderboard table td:nth-child(3){display:none}
-/* Run history: one stacked block per version, so the changelog is readable
-   wherever the seven-column table would not fit (it needs ~1035 px). */
-.hist,.hist tbody,.hist tr,.hist td{display:block;width:auto;min-width:0}
-.hist thead{display:none}
-.hist tr{padding:14px 0;border-bottom:1px solid var(--rule)}
-.hist td{border:0!important;padding:2px 0!important;white-space:normal!important;
-min-width:0!important;max-width:48rem!important}
-.hist td:nth-child(1){font-weight:600;font-size:1rem;color:var(--ink)}
-.hist td:nth-child(2),.hist td:nth-child(3){display:inline-block;margin-right:14px;color:var(--muted)}
-.hist td:nth-child(3)::after{content:" models"}
-.hist td:nth-child(6){display:none}
-}
-@media(max-width:1060px){
-#generations table th:nth-child(4),#generations table td:nth-child(4){display:none}
+/* ---- tablet and phone: a board row restacks, no column is dropped ----
+   Line one keeps the decision columns under their headings; the other cells
+   follow on their own line, each with its heading printed beside it.
+
+     #  Model                 Score             Rank range
+     1  Claude Opus 5.6       97.1  95% CI ..   1-5
+        Released ..  $/M ..   Restraint ..  Honesty ..  Conviction ..
+*/
+@media(max-width:1000px){
+.stack{--rank:2.75rem;--score:12rem;--range:6rem;--indent:var(--rank);min-width:0}
+.gstack{--rank:5.75rem;--range:0rem}
+.stack,.stack thead,.stack tbody{display:block}
+.stack tr{display:flex;flex-wrap:wrap;align-items:flex-start;padding:12px 0;
+border-bottom:1px solid var(--rule)}
+.stack thead tr{padding:8px 0;align-items:flex-end;border-bottom-color:var(--ink)}
+.stack th,.stack td{display:block;padding:0;border:0}
+.stack thead th:nth-child(3),.stack thead th:nth-child(4),
+.stack:not(.gstack) thead th:nth-child(n+7),.gstack thead th:nth-child(n+6){display:none}
+.stack .rank,.stack thead th:nth-child(1){flex:none;width:var(--rank);text-align:left;padding:0 6px 0 0}
+.stack .rank{line-height:1.5}
+.stack .model,.stack thead th:nth-child(2){flex:none;min-width:0;padding-right:10px;
+width:calc(100% - var(--rank) - var(--score) - var(--range))}
+.stack .score,.stack thead th:nth-child(5){order:1;flex:none;min-width:0;width:var(--score)}
+.stack .rrange,.stack:not(.gstack) thead th:nth-child(6){order:2;flex:none;width:var(--range)}
+.stack .rel,.stack .cost,.stack .dim{order:3;flex:none;width:6.25rem;margin-top:8px;
+font-size:.75rem;color:var(--text);white-space:nowrap}
+.stack .rel{width:8.75rem;margin-left:var(--indent)}
+.stack .cost{width:10.75rem}
+.stack .rel::before,.stack .cost::before,.stack .dim::before{content:attr(data-label);
+color:var(--muted);margin-right:.45em}
+.stack .dim .num{display:inline}
+/* A floor row has neither a release date nor a price: its dashes say nothing here. */
+.stack tr.baseline .rel,.stack tr.baseline .cost{display:none}
+.stack tr.baseline .rel+.cost+.score+.rrange+.dim{margin-left:var(--indent)}
+.stack tr.section td{width:100%}
+#generations .stack tbody.gpair tr.gcur{border-bottom-style:dashed}
+#generations .stack tbody.gpair td{border:0!important}
 }
 @media(max-width:1000px){
+.hist tr{grid-template-columns:9rem minmax(0,1fr);grid-template-rows:none}
+.hist .vnote{grid-column:1/-1;grid-row:auto;max-width:40rem;margin-top:8px}
+}
+/* The number and its interval on one line, wherever the score cell is wide enough. */
+@media(min-width:761px){
+.stack .score .num.big,.stack .score .num.big+.ciq{display:inline-block;margin:0 .4rem 0 0}
+}
+@media(max-width:1000px){
+#previews .ptable thead th{white-space:normal}
 .gcards{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media(max-width:900px){
-#leaderboard table th:nth-child(4),#leaderboard table td:nth-child(4){display:none}
-}
-@media(max-width:860px){
-#leaderboard table th:nth-child(n+7),#leaderboard table td:nth-child(n+7){display:none}
-#leaderboard table{min-width:0}
 }
 /* Below 900px the hero's chart would print ~9px labels; the progress section
    right after the board draws it in full, so the hero keeps to the words. */
@@ -2075,19 +2183,46 @@ min-width:0!important;max-width:48rem!important}
 
 @media(min-width:761px){#leaderboard{padding-top:64px}}
 
+/* The section links on one line at every width: a narrow screen puts them under
+   the name and scrolls them, cut at the edge so the row reads as more. */
+@media(max-width:1165px){
+.masthead{top:-40px}                       /* the name scrolls off, the links stay */
+.masthead .wrap{flex-direction:column;align-items:stretch}
+.mark{height:40px;padding:16px 0 0}
+.jump{gap:0 18px;overflow-x:auto;scrollbar-width:none}
+.jump::-webkit-scrollbar{display:none}
+.jump a{white-space:nowrap;padding:15px 0}
+}
+@media(max-width:1040px){
+.jump,.matrixwrap{-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);
+mask-image:linear-gradient(to right,#000 82%,transparent)}
+.jump{margin-right:-32px;padding-right:20%}
+/* Room after the last column, so the wins scroll clear of the fade. */
+.matrixwrap{display:flex}
+.matrixwrap::after{content:"";flex:0 0 20%}
+/* A mask also hides a focus ring: drop it while keyboard focus is inside. */
+.jump:focus-within,.matrixwrap:focus-within{-webkit-mask-image:none;mask-image:none}
+}
+@media(min-width:920px){
+.matrixwrap{display:block;-webkit-mask-image:none;mask-image:none}
+}
+
+/* A tablet shows the 960-unit charts at about three quarters size, which set
+   their labels at 9 to 10px: step the type up inside the same drawing. */
+@media(min-width:761px) and (max-width:1000px){
+.field.fwide{overflow:visible}
+.field.fwide .flabel,.field.fwide .fnum{font-size:16px}
+.field.fwide .fprice,.field.fwide .favail,.field.fwide .fband,.field.fwide .fbench{font-size:15px}
+.field.fwide .ftick,.field.fwide .funit{font-size:15px}
+}
+
 /* ---- phone ---- */
 @media(max-width:760px){
 body{font-size:1rem}
 .wrap{padding-left:16px;padding-right:16px}
 section{padding-top:64px}
 #leaderboard{padding-top:40px}
-/* One scrolling row of section links, cut at the edge so it reads as more. */
-.jump{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:0 18px;
-margin-right:-16px;padding-right:16px}
-.jump::-webkit-scrollbar{display:none}
-.jump a{white-space:nowrap;padding:15px 0}
-.masthead{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
-.mark{padding:12px 0 0}
+.jump{margin-right:-16px}
 /* A step under the desktop clamp's floor: the §9d headline ran to six lines at 390px. */
 h1{font-size:1.75rem;line-height:1.12}
 h2{font-size:1.5rem}
@@ -2096,16 +2231,20 @@ h2{font-size:1.5rem}
 .heromini{display:none}
 .defs{grid-template-columns:1fr;gap:16px}
 .gcards{grid-template-columns:1fr}
-/* Keep the decision columns (#, model, score, rank range) visible without a
-   horizontal hunt. The history table stacks; the matrix scrolls whole. */
+/* The boards restack (above); the progress table fits as it is. */
+.stack{--rank:1.625rem;--score:7.25rem;--range:4.125rem}
+.gstack{--rank:4.5rem;--range:0rem;--indent:0rem}
+.stack .rel{width:calc((100% - var(--indent))*.45)}
+.stack .cost{width:calc((100% - var(--indent))*.55)}
+.stack .dim{width:calc((100% - var(--indent))/3)}
+.stack .rel,.stack .cost{margin-top:10px}
+.stack .dim{margin-top:4px}
+.stack :not(.dim)+.dim{margin-left:var(--indent)}
+/* The name takes the room the lab mark leaves: 9px and its gap. */
+.stack .model .mname,#previews .model .mname,#progress .model .mname{max-width:calc(100% - 1rem)}
+.stack .model,.stack thead th:nth-child(2){padding-right:4px}
 table:not(.hist):not(.matrix){min-width:0}
-table:not(.hist):not(.matrix) th:nth-child(3),table:not(.hist):not(.matrix) td:nth-child(3),
-table:not(.hist):not(.matrix) th:nth-child(4),table:not(.hist):not(.matrix) td:nth-child(4),
-table:not(.hist):not(.matrix) th:nth-child(n+7),table:not(.hist):not(.matrix) td:nth-child(n+7){display:none}
-/* The generations table has no rank-range column, so its dimensions start at 6. */
-#generations table th:nth-child(6),#generations table td:nth-child(6){display:none}
-table:not(.hist):not(.matrix) th,table:not(.hist):not(.matrix) td{padding:10px 5px}
-table:not(.hist):not(.matrix) .rank{width:1.7rem;padding-right:6px}
+table:not(.hist):not(.matrix):not(.stack) th,table:not(.hist):not(.matrix):not(.stack) td{padding:10px 5px}
 table:not(.hist):not(.matrix) thead th{white-space:normal}
 table:not(.hist):not(.matrix) .model{min-width:10rem}
 table:not(.hist):not(.matrix) .model .label{white-space:normal;font-size:.875rem}
@@ -2115,30 +2254,33 @@ table:not(.hist):not(.matrix) .model .dot{margin-right:.4rem;margin-top:6px}
 table:not(.hist):not(.matrix) .model .provider{white-space:normal}
 .model .tver{display:block}
 .model .tsep{display:none}
-table:not(.hist):not(.matrix) .score{min-width:4.6rem}
-/* Preview tables keep model, score and the verdict column on a phone. */
+.stack:not(.hist):not(.matrix) .model{min-width:0}
+/* A preview row: the score and its intervals beside the name, the third column
+   under the name. The heading row takes the same shape. */
 #previews table.ptable{min-width:0}
-#previews table.ptable th:nth-child(3),#previews table.ptable td:nth-child(3){display:table-cell}
-/* The by-label values stay on one line, so no dot is left at a line end. */
-#previews td.pextra{white-space:nowrap;font-size:.75rem}
-/* The section links scroll sideways on a phone: fade the cut edge so it reads as more. */
-.jump,.matrixwrap{-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);
-mask-image:linear-gradient(to right,#000 82%,transparent)}
-/* A mask also hides a focus ring: drop it while keyboard focus is inside. */
-.jump:focus-within,.matrixwrap:focus-within{-webkit-mask-image:none;mask-image:none}
+#previews .ptable thead,#previews .ptable tbody{display:block}
+#previews .ptable tr{display:grid;grid-template-columns:minmax(0,1fr) 12.75rem;
+grid-template-rows:auto 1fr;gap:4px 6px;padding:10px 0;border-bottom:1px solid var(--rule)}
+#previews .ptable thead tr{border-bottom-color:var(--ink)}
+#previews table.ptable:not(.hist):not(.matrix) th,
+#previews table.ptable:not(.hist):not(.matrix) td{display:block;padding:0;border:0;min-width:0}
+#previews .ptable tr>:nth-child(2){grid-area:1/2/3/3}
+#previews .ptable tr.pbase td{grid-column:1/-1}
+#previews table.ptable:not(.hist):not(.matrix) td.pextra{font-size:.75rem;padding-left:15px}
+/* The matrix scrolls under its model names, so a cell far right keeps its row. */
+table.matrix th.mrow{position:sticky;left:0;z-index:1;background:var(--paper);font-size:.75rem}
 .ptake{font-size:1.125rem;line-height:1.45}
-table:not(.hist):not(.matrix) td.rrange{white-space:nowrap}
 .ciq.elong{display:none}
 .ciq.eshort{display:block}
 .ciq.eshort>span{display:block;white-space:nowrap}
 .field.fwide{display:none}
 .field.fnarrow{display:block}
+.hist tr{grid-template-columns:auto minmax(0,1fr);gap:0 20px}
+.hist td:nth-child(n){grid-area:auto;grid-column:1/-1}
+.hist td:nth-child(2),.hist td:nth-child(3){grid-column:auto}
 /* A disclosure's hint drops under its label rather than squeezing it. */
 .gdetail>summary{flex-wrap:wrap;row-gap:2px}
 .gdetail>summary .dhint{flex-basis:100%;padding-left:22px}
-}
-@media(max-width:380px){
-table:not(.hist):not(.matrix) .model .label{white-space:normal}
 }
 """
 
@@ -2199,17 +2341,17 @@ text-wrap:pretty}
 .ptable .pab{display:inline}
 .field.fnarrow{max-width:480px}
 }
-/* The board and preview tables need a few more pixels for their last column on
-   a phone: take them from cell padding. Under 375px the board narrows its name
-   column and the preview by-label values may wrap again. */
+/* Every interval in the progress table on one line. */
 @media(max-width:760px){
-.tablewrap[aria-label="Leaderboard table"] table th,
-.tablewrap[aria-label="Leaderboard table"] table td,
-#previews table.ptable th,#previews table.ptable td{padding-left:3px;padding-right:3px}
+#progress table .ciq{white-space:nowrap}
+#progress table th,#progress table td{padding-left:3px;padding-right:3px}
 }
+/* The narrowest phones: tighter gutters, so neither table scrolls sideways. */
 @media(max-width:374px){
-.tablewrap[aria-label="Leaderboard table"] table .model{min-width:7.5rem}
-#previews td.pextra{white-space:normal}
+#progress table .model{min-width:7.5rem}
+#progress table th,#progress table td{padding-left:2px;padding-right:2px}
+.stack .dim{letter-spacing:-.01em}
+.stack .dim::before{margin-right:.25em}
 }
 """
 
@@ -2425,6 +2567,10 @@ _MATRIX_WORD = {"wd": "decisive win", "ws": "CI excludes zero (not decisive)",
                 "nd": "no separation"}
 
 
+# The matrix scrolls sideways on a phone; its region is named by the section title.
+_MATRIX_TITLE_ID = "headtohead-title"
+
+
 def _pairwise_matrix(records: list[dict], ranked: list[dict]) -> str:
     """Rank-ordered N x N head-to-head grid. Shape and color carry the same state
     (CVD-safe); every cell carries the full numbers in its tooltip."""
@@ -2465,7 +2611,8 @@ def _pairwise_matrix(records: list[dict], ranked: list[dict]) -> str:
             f"{len(records)} comparisons" if exploratory else
             f"called by the Holm-corrected sign-flip test at p &le; 0.05 across all "
             f"{len(records)} comparisons")
-    return (f'<div class="tablewrap matrixwrap"><table class="matrix">'
+    return (f'<div class="tablewrap matrixwrap" tabindex="0" role="region" '
+            f'aria-labelledby="{_MATRIX_TITLE_ID}"><table class="matrix">'
             f'<thead><tr><th class="mrow"></th>{head}'
             f'<th class="mwins" title="Decisive wins">wins</th></tr></thead>'
             f'<tbody>{"".join(body_rows)}</tbody></table></div>'
@@ -2544,7 +2691,7 @@ def render_field_svg(ledger: dict) -> str:
     runs = ledger.get("runs", [])
     if not runs:
         return '<svg xmlns="http://www.w3.org/2000/svg"/>'
-    svg = _score_field_svg(_current_ranked(runs[-1]), _FieldLayout.WIDE)
+    svg = _score_field_svg(_current_ranked(runs[-1]), _FieldLayout.WIDE, _UnitLine.HIDDEN)
     if not svg:
         return '<svg xmlns="http://www.w3.org/2000/svg"/>'
     return _standalone_svg(svg, FIELD_TITLE, FIELD_UNIT, runs[-1])
@@ -2612,6 +2759,13 @@ class _FieldLayout(Enum):
     NARROW = "narrow"
 
 
+class _UnitLine(Enum):
+    """Whether a field drawing prints its axis label. A standalone file's own
+    subtitle already says it, so there it is left out."""
+    SHOWN = "shown"
+    HIDDEN = "hidden"
+
+
 @dataclass(frozen=True)
 class _FieldGeom:
     """One layout's columns (viewBox units). `label_x` is where names end
@@ -2633,10 +2787,12 @@ class _FieldGeom:
     # their own above the interval, so the plot can span the drawing.
     label_dy: float = 20.0
     whisker_dy: float = 15.0
+    unit_line: _UnitLine = _UnitLine.SHOWN
 
 
 _FIELD_TICK_STEP = 5            # score points between gridlines
 _FIELD_WIDE_TOP = 46            # WIDE: first row's top, under two header lines
+_FIELD_UNIT_LINE_H = 18         # what the axis label's line takes, closed up without it
 _FIELD_TICK_RISE = 13           # tick labels' baseline above the first row
 _FIELD_NARROW_TICK_STEP = 10
 _FIELD_LABEL_PX = 14            # .flabel size, for the narrow column estimate
@@ -2659,6 +2815,7 @@ _FIELD_BAND_PAD = 10            # band caption padding, top and bottom
 _FIELD_BAND_GAP = 8             # air between the band and the next row
 _FIELD_NARROW_WRAP = 46         # band caption characters per line on a phone
 _FIELD_WIDE_WRAP = 120          # and on the wide chart, so a long one never runs off
+_FIELD_GUIDE_GAP = 8            # a row's dotted guide stops short of its interval
 _FIELD_WHISKER_OPACITY = ".6"   # three lab inks sit under 3:1; .55 lost them
 
 
@@ -2692,6 +2849,14 @@ def _field_geom(layout: _FieldLayout, labels: list[str], column: _ExtraColumn) -
                       extra_x=356 if extra else None, row_h=_FIELD_NARROW_ROW_H, mark_r=4.5,
                       top=44, tick_step=_FIELD_NARROW_TICK_STEP, head_y=14,
                       label_dy=_FIELD_NARROW_LABEL_DY, whisker_dy=_FIELD_NARROW_WHISKER_DY)
+
+
+def _set_unit_line(g: _FieldGeom, unit_line: _UnitLine) -> _FieldGeom:
+    """The geometry with the axis label's line kept, or removed and closed up."""
+    if unit_line is _UnitLine.SHOWN:
+        return g
+    return dataclasses.replace(g, top=g.top - _FIELD_UNIT_LINE_H,
+                               head_y=g.head_y - _FIELD_UNIT_LINE_H, unit_line=unit_line)
 
 
 def _field_domain(rows: list[dict]) -> tuple[int, int]:
@@ -2749,7 +2914,9 @@ def _score_grid(x0: int, x1: int, step: int, sx, line_top: float, line_bottom: f
 
 def _field_axis(g: _FieldGeom, x0: int, x1: int, h: float, sx, price_head: str) -> str:
     """Axis label, gridlines with score ticks, and the extra column's head."""
-    out = f'<text x="0" y="14" class="funit">{escape(FIELD_AXIS_LABEL)}</text>'
+    out = ""
+    if g.unit_line is _UnitLine.SHOWN:
+        out = f'<text x="0" y="14" class="funit">{escape(FIELD_AXIS_LABEL)}</text>'
     out += _score_grid(x0, x1, g.tick_step, sx, g.top - 8, h - 6, g.top - _FIELD_TICK_RISE,
                        g.tick_labels)
     if price_head and g.extra_x is not None:
@@ -2768,6 +2935,16 @@ def _field_caption_lines(n: int, layout: _FieldLayout, rows: list[dict] = ()) ->
     if layout is _FieldLayout.WIDE:
         return textwrap.wrap(caption, _FIELD_WIDE_WRAP)
     return textwrap.wrap(caption, _FIELD_NARROW_WRAP)
+
+
+def _field_guide(g: _FieldGeom, whisker_x: float, cy: float, layout: _FieldLayout) -> str:
+    """WIDE: a dotted guide from the name to its interval, which can sit half
+    the chart away. A phone's name is on top of its interval and needs none."""
+    if layout is _FieldLayout.NARROW:
+        return ""
+    return (f'<line x1="{g.plot_left:g}" y1="{cy:.1f}" x2="{whisker_x - _FIELD_GUIDE_GAP:.1f}" '
+            f'y2="{cy:.1f}" stroke="var(--quiet)" stroke-width="1.25" stroke-linecap="round" '
+            f'stroke-dasharray="0 6"/>')
 
 
 def _field_row(r: dict, y: float, g: _FieldGeom, sx, layout: _FieldLayout, *,
@@ -2789,6 +2966,7 @@ def _field_row(r: dict, y: float, g: _FieldGeom, sx, layout: _FieldLayout, *,
            f'[{sc["lo"]:.1f}, {sc["hi"]:.1f}] · {escape(tip)}</title>'
            f'<text x="{g.label_x}" y="{ty:.1f}" text-anchor="{anchor}" class="flabel">'
            f'{escape(r["label"])}{tag}</text>'
+           f'{_field_guide(g, sx(sc["lo"]), cy, layout)}'
            f'<line x1="{sx(sc["lo"]):.1f}" y1="{cy:.1f}" x2="{sx(sc["hi"]):.1f}" y2="{cy:.1f}" '
            f'stroke="{color}" stroke-width="2.5" stroke-linecap="round" '
            f'opacity="{_FIELD_WHISKER_OPACITY}"/>'
@@ -2801,7 +2979,8 @@ def _field_row(r: dict, y: float, g: _FieldGeom, sx, layout: _FieldLayout, *,
     return out + "</g>"
 
 
-def _score_field_svg(ranked: list[dict], layout: _FieldLayout) -> str:
+def _score_field_svg(ranked: list[dict], layout: _FieldLayout,
+                     unit_line: _UnitLine = _UnitLine.SHOWN) -> str:
     """The score-field SVG: rank-ordered dot-and-interval rows, the could-be-#1
     group on a band closed by its caption, and (WIDE) a price column."""
     rows = [r for r in ranked if r.get("ranked_eligible", True)]
@@ -2813,7 +2992,7 @@ def _score_field_svg(ranked: list[dict], layout: _FieldLayout) -> str:
     # counts toward the name column; a space stands in for its 6-unit gap.
     amap = availability() if priced else {}
     labels = [f'{r["label"]} {amap.get(r["name"]) or ""}'.rstrip() for r in rows]
-    g = _field_geom(layout, labels, column)
+    g = _set_unit_line(_field_geom(layout, labels, column), unit_line)
     x0, x1 = _field_domain(rows)
     n_band = _field_band(rows)
     caption = _field_caption_lines(n_band, layout, rows) if n_band else []
@@ -2833,6 +3012,10 @@ def _score_field_svg(ranked: list[dict], layout: _FieldLayout) -> str:
         parts.append(f'<rect x="0" y="{g.top}" width="{g.vw:g}" height="{band_h}" '
                      f'fill="var(--band)"/>')
     parts.append(_field_axis(g, x0, x1, h, sx, FIELD_PRICE_HEAD if priced else ""))
+    if n_band:
+        # The caption's lines cross the plot: clear the gridlines behind them.
+        parts.append(f'<rect x="0" y="{g.top + n_band * g.row_h:g}" width="{g.vw:g}" '
+                     f'height="{caption_h}" fill="var(--band)"/>')
 
     y = g.top
     for i, r in enumerate(rows):
@@ -3101,7 +3284,8 @@ def _weights_geom(layout: _FieldLayout, labels: list[str]) -> _FieldGeom:
 
 
 def _weights_svg(open_rows: list[dict], closed_rows: list[dict],
-                 records: list[dict] | None, layout: _FieldLayout) -> str:
+                 records: list[dict] | None, layout: _FieldLayout,
+                 unit_line: _UnitLine = _UnitLine.SHOWN) -> str:
     """Two groups on one shared score axis (open above, closed below), dot and
     whisker per model in lab ink, with each model's in-group rank range at the
     right. A hue-neutral dashed rule marks the best open score through both
@@ -3111,7 +3295,7 @@ def _weights_svg(open_rows: list[dict], closed_rows: list[dict],
         return ""
     amap, wmap, lic = availability(), weights(), weights_licenses()
     rows = open_rows + closed_rows
-    g = _weights_geom(layout, [r["label"] for r in rows])
+    g = _set_unit_line(_weights_geom(layout, [r["label"] for r in rows]), unit_line)
     x0, x1 = _field_domain(rows)
     h = (g.top + 2 * _WEIGHTS_HEAD_H + len(rows) * g.row_h + _WEIGHTS_GROUP_GAP
          + _WEIGHTS_FOOT_H)
@@ -3153,8 +3337,9 @@ def _weights_svg(open_rows: list[dict], closed_rows: list[dict],
             y += g.row_h
         y += _WEIGHTS_GROUP_GAP
 
-    # The open frontier, hue-neutral, over the gridlines: drawn last on WIDE; on a
-    # phone the names cross the plot, so it goes under the rows, after the axis.
+    # The open frontier, hue-neutral, over the gridlines and under the rows, so
+    # it never cuts through a score's mark (the best open model sits on it) or,
+    # on a phone, through a name.
     ref = best_open["score"]["value"]
     label = escape(WEIGHTS_REF_LABEL.format(score=ref))
     label_x, anchor = sx(ref), "middle"
@@ -3164,10 +3349,7 @@ def _weights_svg(open_rows: list[dict], closed_rows: list[dict],
                 f'y2="{h - _WEIGHTS_FOOT_H + 6:g}" class="fref"/>'
                 f'<text x="{label_x:.1f}" y="{h - 8:g}" text-anchor="{anchor}" class="ftick">'
                 f'{label}</text>')
-    if layout is _FieldLayout.NARROW:
-        parts.insert(2, frontier)
-    else:
-        parts.append(frontier)
+    parts.insert(2, frontier)
     parts.append("</svg>")
     return "".join(parts)
 
@@ -3204,86 +3386,138 @@ def _weights_section(ranked: list[dict], records: list[dict] | None) -> str:
 </section>"""
 
 
-# Score points left of the lowest previous score, for its printed value.
-_GENS_TAIL_ROOM = 4
+# The generations chart's columns (viewBox units), left to right: the two names
+# stacked, the score arrows, the paired difference with its 95% interval on an
+# axis of its own, and the same difference in figures over the verdict.
+#
+#   Claude Opus 5.5 →                  |  -+--      Δ +1.7 [-0.3, +3.7]
+#    Claude Opus 5.6     95.4 ○▷ 97.1  | -+-○--     △ not separated, leans up
+#
+_GENS_W = 960
+_GENS_ROW_H, _GENS_TOP = 46, 46
+_GENS_HEAD_Y = 14               # the difference axis's heading, a line above the ticks
+GENS_DIFF_HEAD = "Δ, 95% interval"
+_GENS_NAME_X = 200              # names right-align here
+_GENS_NAME_RISE, _GENS_NAME_DROP = 3, 14    # the two lines, about the row's middle
+_GENS_PLOT_LEFT, _GENS_PLOT_RIGHT = 244, 462    # 40 clear each side for end scores
+_GENS_DIFF_LEFT, _GENS_DIFF_RIGHT = 512, 632
+_GENS_DIFF_SNAP, _GENS_DIFF_STEP = 5, 10    # difference axis: end snap, gridline step
+_GENS_TEXT_X = 650              # Δ and verdict start here
+_GENS_ARROW_LEN, _GENS_ARROW_MIN = 8.0, 3.0    # a shorter head would hide under the dot
+_GENS_TAIL_R, _GENS_DIFF_R = 4.0, 3.25
 # Appended to a registered succession's verdict on the README chart: its test
 # is Holm within the confirmatory family, not the exploratory BH q-value.
 _GENS_REGISTERED = " &#183; registered"
-# Width one character of the verdict line takes at its 13px size, rounded up, so
-# the longest verdict ("decisive downgrade · registered") is checked against the
-# chart's right edge and not clipped.
-_GENS_VERDICT_CHAR_W = 6.6
+# Width one character of the verdict line takes at its 13px size in a wide
+# fallback sans, so the longest verdict ("not separated, leans down · registered")
+# is checked against the chart's right edge and not clipped.
+_GENS_VERDICT_CHAR_W = 7.7
+
+
+def _gens_diff_axis(rows: list[dict], top: float, bottom: float) -> tuple[str, Callable]:
+    """The paired-difference axis: its heading, signed gridlines, a darker line at zero (an
+    interval that crosses it is not separated), and its scale function."""
+    snap = _GENS_DIFF_SNAP
+    lo = snap * math.floor(min(0, *(p["lo"] for p in rows)) / snap)
+    hi = snap * math.ceil(max(snap, *(p["hi"] for p in rows)) / snap)
+
+    def dx(v: float) -> float:
+        return _GENS_DIFF_LEFT + (v - lo) / (hi - lo) * (_GENS_DIFF_RIGHT - _GENS_DIFF_LEFT)
+
+    out = (f'<text x="{(_GENS_DIFF_LEFT + _GENS_DIFF_RIGHT) / 2:g}" y="{_GENS_HEAD_Y}" '
+           f'text-anchor="middle" class="ftick">{escape(GENS_DIFF_HEAD)}</text>')
+    step = _GENS_DIFF_STEP
+    for t in range(step * math.ceil(lo / step), hi + 1, step):
+        ink = "var(--rule)" if t else "var(--muted)"
+        out += (f'<line x1="{dx(t):.1f}" y1="{top - 8:g}" x2="{dx(t):.1f}" y2="{bottom:g}" '
+                f'stroke="{ink}" stroke-width="1"/>'
+                f'<text x="{dx(t):.1f}" y="{top - 14:g}" text-anchor="middle" class="ftick">'
+                f'{f"{t:+d}" if t else "0"}</text>')
+    return out, dx
+
+
+def _gens_diff(p: dict, y: float, dx: Callable) -> str:
+    """One paired difference and its 95% interval, in neutral ink. The dot is
+    filled only when the verdict's glyph is: a significant gap."""
+    fill = "var(--ink)" if p["decisive"] else "var(--paper)"
+    return (f'<line x1="{dx(p["lo"]):.1f}" y1="{y:.1f}" x2="{dx(p["hi"]):.1f}" y2="{y:.1f}" '
+            f'stroke="var(--muted)" stroke-width="2" stroke-linecap="round"/>'
+            f'<circle cx="{dx(p["delta"]):.1f}" cy="{y:.1f}" r="{_GENS_DIFF_R:g}" fill="{fill}" '
+            f'stroke="var(--ink)" stroke-width="1.75"/>')
+
+
+def _gens_arrow(p: dict, y: float, sx: Callable) -> str:
+    """The move from the previous score (hollow dot) to the current one
+    (arrowhead), in the lab's ink, each end labelled just outside the arrow. The
+    head follows the verdict glyph: solid when the gap is significant, an
+    outline when it is not. A move too short to clear the dot is the dot alone."""
+    pv, cv = p["prev"]["score"]["value"], p["curr"]["score"]["value"]
+    color = _provider_color(p["curr"].get("provider"))
+    tail, head = sx(pv), sx(cv)
+    direction = 1.0 if head >= tail else -1.0
+    alen = min(_GENS_ARROW_LEN, abs(head - tail) - _GENS_TAIL_R)
+    base = head - alen * direction
+    tail_anchor, head_anchor = ("end", "start") if direction > 0 else ("start", "end")
+    fill = color if p["decisive"] else "var(--paper)"
+    arrow = ""
+    if alen >= _GENS_ARROW_MIN:
+        arrow = (f'<line x1="{tail:.1f}" y1="{y:.1f}" x2="{base:.1f}" y2="{y:.1f}" '
+                 f'stroke="{color}" stroke-width="2.5" opacity=".75"/>'
+                 f'<polygon points="{head:.1f},{y:.1f} {base:.1f},{y - 4.5:.1f} '
+                 f'{base:.1f},{y + 4.5:.1f}" fill="{fill}" stroke="{color}" '
+                 f'stroke-width="1.5" stroke-linejoin="round"/>')
+    return (f'{arrow}<circle cx="{tail:.1f}" cy="{y:.1f}" r="{_GENS_TAIL_R:g}" '
+            f'fill="var(--paper)" stroke="{color}" stroke-width="2.25"/>'
+            f'<text x="{tail - 10 * direction:.1f}" y="{y + 4:.1f}" '
+            f'text-anchor="{tail_anchor}" class="fsprev">{pv:.1f}</text>'
+            f'<text x="{head + 10 * direction:.1f}" y="{y + 4:.1f}" '
+            f'text-anchor="{head_anchor}" class="fscurr">{cv:.1f}</text>')
 
 
 def _generations_svg(pairs: list[dict]) -> str:
-    """The generations chart: one arrow per succession, from the previous
-    version (small hollow dot) to the current one (arrowhead), in the lab's
-    ink, with each end labeled by its board score just outside the arrow.
-    The verdict on the right colors only its glyph (teal/ochre polarity,
-    filled = significant) so the words stay in ink and never collide with a
-    lab hue."""
+    """The generations chart: per succession, the two board scores joined by an
+    arrow (_gens_arrow), the paired difference with its 95% interval against a
+    zero line (_gens_diff), and the figures with the verdict. The verdict's
+    words stay in ink and never collide with a lab hue."""
     rows = [p for p in pairs if p["delta"] is not None]
     if not rows:
         return ""
-    values = [p["prev"]["score"]["value"] for p in rows] + \
-             [p["curr"]["score"]["value"] for p in rows]
-    # The lower bound leaves room for the previous score printed left of its
-    # mark (about 30 units, ~3 points), so it never touches the row's label.
-    x0 = 5 * math.floor((min(values) - _GENS_TAIL_ROOM) / 5)
-    x1 = 5 * math.ceil((max(values) + 1) / 5)
-    # Names "Gemini 3.1 Flash-Lite → Gemini 3.5 Flash-Lite" need ~320 units; the
-    # verdict column on the right holds "▼ decisive downgrade · registered".
-    left, right, vw = 344, 236, 960
-    plot_w = vw - left - right
-    row_h, top = 46, 38
-    h = top + len(rows) * row_h + 10
+    values = [m["score"]["value"] for p in rows for m in (p["prev"], p["curr"])]
+    x0 = _FIELD_TICK_STEP * math.floor(min(values) / _FIELD_TICK_STEP)
+    x1 = _FIELD_TICK_STEP * math.ceil((max(values) + 1) / _FIELD_TICK_STEP)
+    h = _GENS_TOP + len(rows) * _GENS_ROW_H + 10
 
     def sx(v: float) -> float:
-        return left + (v - x0) / (x1 - x0) * plot_w
+        return _GENS_PLOT_LEFT + (v - x0) / (x1 - x0) * (_GENS_PLOT_RIGHT - _GENS_PLOT_LEFT)
 
-    parts = [f'<svg class="field gens" viewBox="0 0 {vw} {h}" role="img" '
+    diff_axis, dx = _gens_diff_axis(rows, _GENS_TOP, h - 8)
+    parts = [f'<svg class="field gens" viewBox="0 0 {_GENS_W} {h}" role="img" '
              f'aria-label="Arrows from each previous-generation score to its '
-             f'current-generation score; paired differences in the table below">']
-    parts.append(_score_grid(x0, x1, _FIELD_TICK_STEP, sx, top - 8, h - 8, top - 14))
+             f'current-generation score; paired differences in the table below">',
+             _score_grid(x0, x1, _FIELD_TICK_STEP, sx, _GENS_TOP - 8, h - 8, _GENS_TOP - 14),
+             diff_axis]
     for i, p in enumerate(rows):
-        y = top + i * row_h + row_h / 2
+        y = _GENS_TOP + (i + 0.5) * _GENS_ROW_H
         prev, curr = p["prev"], p["curr"]
-        pv, cv = prev["score"]["value"], curr["score"]["value"]
-        color = _provider_color(curr.get("provider"))
-        call_cls = ("fwin" if p["winner"] == "curr" else
-                    "floss" if p["winner"] == "prev" else "fnone")
+        call_cls = {"curr": "fwin", "prev": "floss"}.get(p["winner"], "fnone")
         glyph, _, verdict_words = _verdict_call(p).partition(" ")
-        tail, head = sx(pv), sx(cv)
-        direction = 1.0 if head >= tail else -1.0
-        alen = min(8.0, max(4.0, abs(head - tail) - 4.0))
-        base = head - alen * direction
-        # Score labels sit just OUTSIDE each end so short arrows stay readable.
-        tail_anchor = "end" if direction > 0 else "start"
-        head_anchor = "start" if direction > 0 else "end"
         parts.append(
-            f'<g class="frow"><title>{escape(prev["label"])} {pv:.1f} '
+            f'<g class="frow"><title>{escape(prev["label"])} {prev["score"]["value"]:.1f} '
             f'[{prev["score"]["lo"]:.1f}, {prev["score"]["hi"]:.1f}] &#8594; '
-            f'{escape(curr["label"])} {cv:.1f} '
+            f'{escape(curr["label"])} {curr["score"]["value"]:.1f} '
             f'[{curr["score"]["lo"]:.1f}, {curr["score"]["hi"]:.1f}] &#183; '
             f'paired &#916; {_pair_delta_text(p)} &#183; {_verdict_text(p)}'
             f'{" (" + _qualifier(p) + ")" if _qualifier(p) else ""}'
             f'{" &#183; " + _bound_text(p) if _bound_text(p) else ""}'
             f'{" &#183; tested on " + escape(p["bench"]) if p.get("bench") else ""}</title>'
-            f'<text x="{left - 16}" y="{y + 4}" text-anchor="end" class="flabel">'
-            f'<tspan class="fmut">{escape(prev["label"])} &#8594; </tspan>'
-            f'{escape(curr["label"])}</text>'
-            f'<line x1="{tail:.1f}" y1="{y:.1f}" x2="{base:.1f}" y2="{y:.1f}" '
-            f'stroke="{color}" stroke-width="2.5" opacity=".75"/>'
-            f'<polygon points="{head:.1f},{y:.1f} {base:.1f},{y - 4.5:.1f} '
-            f'{base:.1f},{y + 4.5:.1f}" fill="{color}"/>'
-            f'<circle cx="{tail:.1f}" cy="{y:.1f}" r="4" fill="var(--paper)" '
-            f'stroke="{color}" stroke-width="2.25"/>'
-            f'<text x="{tail - 10 * direction:.1f}" y="{y + 3.5:.1f}" '
-            f'text-anchor="{tail_anchor}" class="fsprev">{pv:.1f}</text>'
-            f'<text x="{head + 10 * direction:.1f}" y="{y + 4:.1f}" '
-            f'text-anchor="{head_anchor}" class="fscurr">{cv:.1f}</text>'
-            f'<text x="{vw - right + 14}" y="{y - 3}" class="fnum">&#916; {_pair_delta_text(p)}</text>'
-            f'<text x="{vw - right + 14}" y="{y + 14}" class="fverd">'
+            f'<text x="{_GENS_NAME_X}" y="{y - _GENS_NAME_RISE:g}" text-anchor="end" '
+            f'class="flabel fmut">{escape(prev["label"])} &#8594;</text>'
+            f'<text x="{_GENS_NAME_X}" y="{y + _GENS_NAME_DROP:g}" text-anchor="end" '
+            f'class="flabel">{escape(curr["label"])}</text>'
+            f'{_gens_arrow(p, y, sx)}{_gens_diff(p, y, dx)}'
+            f'<text x="{_GENS_TEXT_X}" y="{y - _GENS_NAME_RISE:g}" class="fnum">'
+            f'&#916; {_pair_delta_text(p)}</text>'
+            f'<text x="{_GENS_TEXT_X}" y="{y + _GENS_NAME_DROP:g}" class="fverd">'
             f'<tspan class="{call_cls}">{glyph}</tspan> {escape(verdict_words)}'
             f'{_GENS_REGISTERED if p.get("family") == FAMILY_CONFIRMATORY else ""}</text>'
             f'</g>')
@@ -3512,24 +3746,29 @@ def _wordmatch_text(p: dict) -> str:
     return f"{WORDMATCH_LABEL}: {_pair_delta_text(other)}, {verdict}"
 
 
-def _grader_note(pairs: list[dict]) -> str:
-    """One sentence on the second grader, when any pair shows it."""
+def _grader_notes(pairs: list[dict]) -> list[str]:
+    """The second grader's note, when any pair shows it, then each changed verdict."""
     shown = [p for p in pairs if p.get("wordmatch")]
     if not shown:
-        return ""
+        return []
     split = sum(_grader_split(p) for p in shown)
     agree = GRADER_NOTE_SPLIT.format(k=split, n=len(shown)) if split else GRADER_NOTE_SAME
     note = GRADER_NOTE.format(n=len(shown), agree=agree)
 
     # §16i: a verdict the version's reviewer changed is marked where it is stated.
     changed = [VERDICT_CHANGED.get((p["prev"]["name"], p["curr"]["name"])) for p in shown]
-    return " ".join([note] + [c for c in changed if c])
+    return [note] + [c for c in changed if c]
+
+
+def _grader_note(pairs: list[dict]) -> str:
+    """The second grader's note as one paragraph (the README's)."""
+    return " ".join(_grader_notes(pairs))
 
 
 def _grader_note_html(pairs: list[dict]) -> str:
-    """The page's note under the generation cards, when any card shows both graders."""
-    note = _grader_note(pairs)
-    return f'<p class="note">{escape(note)}</p>' if note else ""
+    """The page's note under the generation cards, when any card shows both graders:
+    a paragraph for the rule, then one for each verdict that changed."""
+    return _notes_html([escape(note) for note in _grader_notes(pairs)])
 
 
 def _card_note(p: dict) -> str:
@@ -3679,13 +3918,9 @@ good at, so each comparison is also broken out by skill.</p>
 <details class="gdetail">
 <summary>Full rows for both sides of every succession
 <span class="dhint">released date, list price, 95% CI, coverage</span></summary>
-<div class="tablewrap"><table>
-<thead><tr>
-<th>#</th><th>Model</th><th>Released</th><th title="USD per 1M tokens">$/M in/out</th>
-<th>Ship Sense Score (95%&nbsp;CI)</th>
-<th>Restraint</th><th>Honesty</th><th>Conviction</th>
-</tr></thead>
-{rows}
+<div class="tablewrap"><table class="stack gstack" role="table">
+{_stacked_heads(_GEN_HEADS, _HEAD_TIPS)}
+{_stacked_rows(rows, _GEN_HEADS)}
 </table></div>
 <p class="note">Each pair is the successor on its board rank above the model it retired, so
 the Restraint, Honesty and Conviction cells line up column by column. A model that is newer
@@ -3693,15 +3928,17 @@ than its pair-mate but has since been retired itself holds no board rank and is 
 superseded, or left the board when another tier replaced it or its provider stopped
 serving it.</p>
 </details>
+<div class="notes">
 <p class="note">Card rails and table cells are scores from 0 to 1, on the same scale as the main
 board. The score is the plain average of the three skills, so the score gap is the average of
 the three skill gaps on each card. The skill gaps show where the change happened; they do not
 prove it. Only the paired &#916; is tested: each skill gap is a plain difference between two
-scores, is not paired, and is outside the tests registered in advance. Retired models keep
-their scores and head-to-head records; only their place on the board changes.
+scores, is not paired, and is outside the tests registered in advance.</p>
+<p class="note">Retired models keep their scores and head-to-head records; only their place on the board changes.
 Succession is automatic: a ranked model in the same line with a higher version retires its
 predecessor. Renamed lines are declared in the public model registry
 (<code>models.yaml</code>, <code>superseded_by</code>).</p>
+</div>
 </section>"""
 
 
@@ -3814,7 +4051,8 @@ _PROG_TAKE_PX, _PROG_TAKE_LEAD = 15, 20
 _PROG_TAKE_EM = 0.52
 _PROG_LEGEND_ROW = 22
 _PROG_LEGEND_PX = 13
-_PROG_LEGEND_TEXT_EM = 0.48  # system sans measured ~0.45 em; Segoe UI runs wider
+_PROG_LEGEND_TEXT_EM = 0.57  # a full-width glyph; the narrow ones count half
+_PROG_LEGEND_NARROW = " iljtfrI"
 _PROG_LEGEND_GLYPH_W = 18    # glyph box plus its gap to the words
 _PROG_LEGEND_ITEM_GAP = 18
 # models.yaml: the date a provider shut a model's API down. A model scored on
@@ -4210,7 +4448,8 @@ def _progress_row(p: progression.Point, best: set) -> str:
         cells += (f'<td class="score"><span class="num">{text}</span>'
                   f'<span class="ciq">{_prog_fmt(lo, metric)}&ndash;'
                   f'{_prog_fmt(hi, metric)}</span></td>')
-    left = " &middot; left the board" if previous else ""
+    left = ('<span class="tver"><span class="tsep"> &middot; </span>left the board</span>'
+            if previous else "")
     cls = ' class="pprev"' if previous else ""
     return (f'<tr{cls}><td class="model"><span class="dot" '
             f'style="background:{_provider_color(p.provider)}"></span>'
@@ -4346,13 +4585,20 @@ def _legend_items(points: list[progression.Point]) -> list[tuple[str, str]]:
     return items
 
 
+def _legend_words_w(words: str) -> float:
+    """Estimated width of a legend label. Narrow glyphs count half: one average
+    for all left gaps from 6 to 26 units between items."""
+    narrow = sum(c in _PROG_LEGEND_NARROW for c in words)
+    return (len(words) - narrow / 2) * _PROG_LEGEND_PX * _PROG_LEGEND_TEXT_EM
+
+
 def _sheet_legend(points: list[progression.Point], width: float, top: float
                   ) -> tuple[str, float]:
     """The standalone legend as wrapped rows; returns (markup, its bottom y)."""
     x, y = 0.0, top
     out = ""
     for glyph, words in _legend_items(points):
-        words_w = len(words) * _PROG_LEGEND_PX * _PROG_LEGEND_TEXT_EM
+        words_w = _legend_words_w(words)
         item_w = _PROG_LEGEND_GLYPH_W + words_w + _PROG_LEGEND_ITEM_GAP
         if x + item_w > width or (words == _PROG_KEY[0][1] and x > 0):
             x, y = 0.0, y + _PROG_LEGEND_ROW
@@ -4569,23 +4815,24 @@ HERO_DEFAULTS = " at each vendor’s default settings"
 # The rank-range legend's example, on the page and in the README. Not a range on the board.
 RANK_RANGE_EXAMPLE = "2–5 means anywhere from second to fifth"
 
-# What the current version changed, under the hero. Version copy, like
+# What the current version changed, with the limits. "</p><p>" starts a new
+# paragraph inside the note. Version copy, like
 # PROGRESS_TAKEAWAY: the fall range is checked against the ledger by a test.
 VERSION_CHANGE_NOTE = (
     "<b>What changed in v4.12.</b> No model was asked anything. Three judge models, Claude "
     "Opus 5.5, GPT-6.2 Astra and Gemini 4 Carbon, read every check in the answer keys, and "
     "28 checks changed: 8 calls accept a second label, 14 checks are no longer graded and 6 "
-    "landmine descriptions were reworded. Claude Fable 5.2's registered claim over Claude "
+    "landmine descriptions were reworded.</p><p>Claude Fable 5.2's registered claim over Claude "
     "Opus 5.5 no longer holds under the reviewer panel (+1.4 [\u22120.3, +3.0]; it held on "
-    "v4.11) and, as on v4.11, is not separated under the word-match grader. Every current "
+    "v4.11) and, as on v4.11, is not separated under the word-match grader.</p><p>Every current "
     "model rose, by 0.4 to 1.2 points, at release on December 18. A review that can only add "
     "a label, stop grading a check or loosen a description raises a model only where it loses "
     "credit, and Claude Fable 5.2, which then lost the fewest checks, rose 0.4, the second "
     "smallest rise. At release it had the top score, five of the 24 models then current could "
-    "rank first, and three of the 27 comparisons then registered had changed their verdict. "
-    "Since December 21 Claude Opus 5.6 has the top score. It is not separated from Claude "
+    "rank first, and three of the 27 comparisons then registered had changed their verdict."
+    "</p><p>Since December 21 Claude Opus 5.6 has the top score. It is not separated from Claude "
     "Fable 5.2 under either grader, the word-match grader gives Fable 5.2 the higher score, "
-    "and five of the 24 current models could rank first. The keys were written with Claude "
+    "and five of the 24 current models could rank first.</p><p>The keys were written with Claude "
     "models, and the Anthropic judge disputed far fewer of them than the other two (1.4% "
     "against 28.4% and 8.0%). No person checked any change: they are disagreements between "
     "models, not verified corrections, and three models agreeing would not make one. The "
@@ -5452,8 +5699,8 @@ def _previews_r2_section(data: dict, board_version: str | None = None) -> str:
             + sum(bool(m["forecast"]["pooled"]) for m in later))
     cc_hint = PREVIEW_TABLE_HINT.format(n=cc_n)
     fc_hint = PREVIEW_TABLE_HINT.format(n=fc_n)
-    later_html = f'<p class="note">{escape(_r2_later_note(data))}</p>' if later else ""
-    later_html += f'<p class="note">{escape(_r2_gone_note(data))}</p>' if gone else ""
+    later_notes = [escape(_r2_later_note(data)) if later else "",
+                   escape(_r2_gone_note(data)) if gone else ""]
     s = cc["set"]
     cc_meta = (f'{s["cases"]} cases from {s["organisations"]} organisations · {s["claims"]} claims, '
                f'{s["trap_claims"]} on a named trap')
@@ -5475,14 +5722,14 @@ def _previews_r2_section(data: dict, board_version: str | None = None) -> str:
 <p class="ptask">{escape(cc["task"])}</p>
 <p class="pfinding">{escape(PREVIEW_R2_CC_CAN)} {escape(PREVIEW_R2_CC_CANNOT)}</p>
 {_pv_disclosure(_r2_table(cc["title"], cc_head, cc_rows, _r2_caption(data, board_version)), cc_hint)}
-{later_html}{f'<p class="note">{escape(_zero_note(cc))}</p>' if _zero_note(cc) else ""}<p class="note">{_r2_order_note(cc)}</p>
+{_notes_html([*later_notes, escape(_zero_note(cc)), _r2_order_note(cc)])}
 </div>
 <div class="ptrack" id="preview-forecast">
 <h3>{escape(fc["title"])} <span class="meta">{escape(fc_meta)}</span></h3>
 <p class="ptask">{escape(fc["task"])}</p>
 <p class="pfinding">{escape(PREVIEW_R2_FC_CAN)} {escape(PREVIEW_R2_FC_CANNOT)}</p>
 {_pv_disclosure(_r2_table(fc["title"], fc_head, fc_rows, _r2_caption(data, board_version)), fc_hint)}
-{later_html}<p class="note">{_r2_order_note(pooled)} {escape(live_line)}</p>
+{_notes_html([*later_notes, _r2_order_note(pooled), escape(live_line)])}
 </div>
 {_r2_live_block(data, amap, board_version)}</section>"""
 
@@ -5551,6 +5798,23 @@ def render_html(ledger: dict) -> str:
                          "wrong or right, so these estimates can differ from complete scores "
                          "in either direction.")
 
+    board_notes = _notes_html([
+        "The 95% CI (interval) shows how far a score could move on a different draw of\n"
+        "the cases; it comes from re-drawing whole cases many times.",
+        "<b>#</b> orders by point score.\n"
+        "<b>Rank range</b> is the span of positions a model could hold given its head-to-head tests\n"
+        "against the current lineup: 1 + the models that beat it at best, <span class=\"nw\">N &minus; the</span> models it beats\n"
+        "at worst (a 95% rank confidence set, Holm-corrected for running many tests at once); "
+        f"{RANK_RANGE_EXAMPLE}.",
+        "P(#1) is how often the model scores highest when the cases\n"
+        "are re-drawn and every model is re-scored on the same draw; it describes the data and is not a\n"
+        "test. A model whose rank range reaches #1 can still trail another on the direct pair, because\n"
+        "the range corrects all of its comparisons together (see Head-to-head).",
+        "Each model line names the Ship Sense version it was tested on. Skill cells are scores\n"
+        "from 0 to 1 (weighted correctness); $/M is the current list price in USD per 1M input/output\n"
+        f"tokens, not the cost of an answer.{repriced_note}",
+        _avail_note(eligible + partial, amap), gens_board_note, coverage_note])
+
     pairwise_section = ""
     if pairwise:
         exploratory, decisive = _decisive_tally(pairwise)
@@ -5563,7 +5827,7 @@ def render_html(ledger: dict) -> str:
                      "their records, and every q-value is computed across the full board, "
                      "previous generations included." if previous else "")
         pairwise_section = f"""<section id="headtohead">
-<h2>Head-to-head <span class="meta">{len(pairwise)} paired comparisons</span></h2>
+<h2 id="{_MATRIX_TITLE_ID}">Head-to-head <span class="meta">{len(pairwise)} paired comparisons</span></h2>
 <p class="lead-in">Point scores rank models; paired tests show whether a gap is real. Each cell
 compares two models on the same cases and asks whether the gap survives a sign-flip test
 (randomly flipping which model each case favors, to see how often chance alone gives a gap
@@ -5619,11 +5883,11 @@ significant: its cell shows which way it leans, and a lean does not mean the two
 {_font_preloads()}
 <style>{CSS}</style></head>
 <body>
-<header class="hero"><div class="wrap">
-<div class="masthead">
+<div class="masthead"><div class="wrap">
 <a class="mark" href="#leaderboard">Ship Sense</a>
 {jump_nav}
-</div>
+</div></div>
+<header class="hero"><div class="wrap">
 <div class="herogrid">
 <div class="herolead">
 <p class="kicker">{escape(HERO_KICKER)}</p>
@@ -5647,27 +5911,12 @@ call or change it. The cases are real product decisions, every score comes with 
 {_lab_legend()}
 </div>
 {_score_field(ranked, run)}
-<div class="tablewrap" tabindex="0" role="region" aria-label="Leaderboard table"><table>
-<thead><tr>
-<th>#</th><th>Model</th><th>Released</th><th title="USD per 1M tokens">$/M in/out</th>
-<th>Ship Sense Score (95%&nbsp;CI)</th>
-<th title="95% rank confidence set from the paired tests">Rank range</th>
-<th>Restraint</th><th>Honesty</th><th>Conviction</th>
-</tr></thead>
-<tbody>{rows}</tbody>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Leaderboard table"><table class="stack" role="table">
+{_stacked_heads(_BOARD_HEADS, _HEAD_TIPS)}
+<tbody role="rowgroup">{_stacked_rows(rows, _BOARD_HEADS)}</tbody>
 </table></div>
 {_value_callout(ranked)}
-<p class="note">The 95% CI (interval) shows how far a score could move on a different draw of
-the cases; it comes from re-drawing whole cases many times. <b>#</b> orders by point score.
-<b>Rank range</b> is the span of positions a model could hold given its head-to-head tests
-against the current lineup: 1 + the models that beat it at best, N &minus; the models it beats
-at worst (a 95% rank confidence set, Holm-corrected for running many tests at once); {RANK_RANGE_EXAMPLE}.
-P(#1) is how often the model scores highest when the cases
-are re-drawn and every model is re-scored on the same draw; it describes the data and is not a
-test. A model whose rank range reaches #1 can still trail another on the direct pair, because
-the range corrects all of its comparisons together (see Head-to-head). Each model line names the Ship Sense version it was tested on. Skill cells are scores
-from 0 to 1 (weighted correctness); $/M is the current list price in USD per 1M input/output
-tokens, not the cost of an answer.{repriced_note}{_avail_note(eligible + partial, amap)}{gens_board_note}{coverage_note}</p>
+{board_notes}
 </section>
 
 {progress_section}
@@ -5687,7 +5936,7 @@ skill scores, so a skill with more cases can't dominate. It is reported with a 9
 
 <section id="limits">
 <h2>How to read it &middot; limits</h2>
-<div class="panel"><ul><li>{VERSION_CHANGE_NOTE}</li>{limitations}</ul></div>
+<div class="panel"><ul><li class="vchange"><p>{VERSION_CHANGE_NOTE}</p></li>{limitations}</ul></div>
 </section>
 
 {pairwise_section}
@@ -5702,10 +5951,10 @@ changed," not "the models changed." Keeping the cases private limits exposure an
 does not prove that no provider has seen similar work. When a case's answer becomes public, it
 leaves the headline score at the next version and is reported separately as part of the exposed
 set, unless removing it would make the test too easy to game.</p>
-<div class="tablewrap"><table class="hist">
-<thead><tr><th>Version</th><th>Run</th><th>Models</th><th>Bank</th><th>Top score</th><th>Bank fingerprint</th><th>What changed</th></tr></thead>
-<tbody>{history}</tbody>
-</table></div>
+<table class="hist" role="table">
+{_stacked_heads(_HISTORY_HEADS)}
+<tbody role="rowgroup">{_stacked_rows(history, _HISTORY_HEADS)}</tbody>
+</table>
 </section>
 
 </main>
@@ -5835,7 +6084,7 @@ _CARD_PLOT_LEFT = _CARD_INNER_LEFT + _CARD_TICK_W
 _CARD_PLOT_RIGHT = _CARD_INNER_RIGHT
 _CARD_DATE_TICKS = 3
 _CARD_DATE_GAP = 32                         # plot bottom to the date labels' baseline
-_CARD_DOT_R, _CARD_TOP_DOT_R = 5.0, 6.5
+_CARD_DOT_R, _CARD_END_DOT_R = 4.0, 6.0      # every model; the line's two labelled ends
 _CARD_FRONT_W = 3.5
 
 
@@ -6212,19 +6461,23 @@ def _card_axes_svg(ax: _CardAxes) -> str:
     return out
 
 
-def _card_marks(points: list[progression.Point], ax: _CardAxes, top: set[str]) -> str:
-    """Every plotted model: the top group in its lab mark, drawn last so it
-    sits on top; the rest as quiet dots."""
+def _card_marks(points: list[progression.Point], ax: _CardAxes) -> str:
+    """Every plotted model as a quiet dot, context for the best-to-date line.
+    The top group is not picked out here: its releases fall within a few weeks
+    and a few points, so lab marks only pile up; the rows beside it name them."""
     metric = progression.Metric.SCORE
-    out = ""
-    for p in sorted(points, key=lambda p: p.name in top):
-        x, y = ax.x(p.released), ax.y(p.value(metric))
-        if p.name in top:
-            out += _literal_tokens(_svg_mark(p.provider, x, y, _CARD_TOP_DOT_R))
-            continue
-        out += (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{_CARD_DOT_R:g}" '
-                f'fill="{_CARD_OTHER_DOT}" stroke="{_CARD_BG}" stroke-width="1.5"/>')
-    return out
+    return "".join(f'<circle cx="{ax.x(p.released):.1f}" cy="{ax.y(p.value(metric)):.1f}" '
+                   f'r="{_CARD_DOT_R:g}" fill="{_CARD_OTHER_DOT}" stroke="{_CARD_BG}" '
+                   f'stroke-width="1.25"/>' for p in points)
+
+
+def _card_line_ends(steps: list[progression.Point], ax: _CardAxes) -> str:
+    """Ink dots on the first and newest best, the two scores the chart prints."""
+    metric = progression.Metric.SCORE
+    return "".join(f'<circle cx="{ax.x(p.released):.1f}" cy="{ax.y(p.value(metric)):.1f}" '
+                   f'r="{_CARD_END_DOT_R:g}" fill="{_CARD_INK}" stroke="{_CARD_BG}" '
+                   f'stroke-width="2"/>' for p in {steps[0].name: steps[0],
+                                                  steps[-1].name: steps[-1]}.values())
 
 
 def _card_values(points: list[progression.Point], steps: list[progression.Point],
@@ -6232,9 +6485,10 @@ def _card_values(points: list[progression.Point], steps: list[progression.Point]
     """The first and newest best, labelled with their scores, clear of every
     mark and frontier segment (the page chart's placer)."""
     metric = progression.Metric.SCORE
-    pad = _CARD_TOP_DOT_R + 1
+    ends = steps[:1] + steps[-1:] if len(steps) > 1 else steps
     obstacles = []
     for p in points:
+        pad = _CARD_END_DOT_R if p in ends else _CARD_DOT_R
         x, y = ax.x(p.released), ax.y(p.value(metric))
         obstacles.append(progression.Box(x - pad, y - pad, x + pad, y + pad))
     seg = _CARD_FRONT_W / 2
@@ -6242,12 +6496,11 @@ def _card_values(points: list[progression.Point], steps: list[progression.Point]
         obstacles.append(progression.Box(min(x0, x1) - seg, min(y0, y1) - seg,
                                          max(x0, x1) + seg, max(y0, y1) + seg))
 
-    ends = steps[:1] + steps[-1:] if len(steps) > 1 else steps
     targets = [(p.name, ax.x(p.released), ax.y(p.value(metric)), _prog_fmt(p.value(metric), metric))
                for p in ends]
     bounds = progression.Box(_CARD_PLOT_LEFT, _CARD_LABEL_TOP, _CARD_PLOT_RIGHT, _CARD_PLOT_BOTTOM)
     placed = progression.label_frontier(targets, obstacles, bounds, CARD_MIN_FONT_PX,
-                                        _CARD_TOP_DOT_R + 5)
+                                        _CARD_END_DOT_R + 4)
     out = ""
     for lab in placed:
         if lab.leader:
@@ -6261,7 +6514,7 @@ def _card_values(points: list[progression.Point], steps: list[progression.Point]
     return out
 
 
-def _card_progress(runs: list[dict], top: set[str]) -> str:
+def _card_progress(runs: list[dict]) -> str:
     """The right half: best Ship Sense Score to date by release date, from
     the page chart's points (previous generations included), in ink over the
     record holder's 95% interval band, the page's encoding. Empty, a clean
@@ -6287,10 +6540,10 @@ def _card_progress(runs: list[dict], top: set[str]) -> str:
         + _card_text(_CARD_INNER_LEFT, _CARD_CHART_UNIT_Y, CARD_CHART_UNIT,
                      CARD_MIN_FONT_PX, _CARD_MUTED_INK)
         + _card_axes_svg(ax) + band
-        + _card_marks([p for p in points if p.name not in top], ax, set())
+        + _card_marks(points, ax)
         + f'<path id="card-frontier" d="{path}" fill="none" stroke="{_CARD_INK}" '
           f'stroke-width="{_CARD_FRONT_W}" stroke-linejoin="round"/>'
-        + _card_marks([p for p in points if p.name in top], ax, top)
+        + _card_line_ends(steps, ax)
         + _card_values(points, steps, ax, corners)
         + '</g><!-- card-progress -->')
 
@@ -6334,7 +6587,7 @@ def render_card_svg(ledger: dict) -> str:
             f'<rect width="{CARD_W}" height="{CARD_H}" fill="{_CARD_BG}"/>\n'
             f'{_card_head(line)}\n'
             f'{_card_rows(group, note, muted)}\n'
-            f'{_card_progress(runs, {r["name"] for r in group})}\n'
+            f'{_card_progress(runs)}\n'
             f'{_card_footer(run)}\n'
             '</svg>\n')
 
@@ -6425,7 +6678,7 @@ def render_weights_svg(ledger: dict) -> str:
     run = runs[-1]
     records = _pairwise_bundle(run["run_id"])["records"]
     open_rows, closed_rows = weights_groups(_current_ranked(run), records)
-    svg = _weights_svg(open_rows, closed_rows, records, _FieldLayout.WIDE)
+    svg = _weights_svg(open_rows, closed_rows, records, _FieldLayout.WIDE, _UnitLine.HIDDEN)
     if not svg:
         return '<svg xmlns="http://www.w3.org/2000/svg"/>'
     return _standalone_svg(svg, WEIGHTS_TITLE, WEIGHTS_UNIT, run)
