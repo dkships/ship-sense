@@ -1002,6 +1002,80 @@ def test_the_longest_verdict_fits_the_generations_chart():
     start = float(re.search(r'<text x="(\d+)" y="[\d.]+" class="fverd">', svg).group(1))
     printed = "▼ decisive downgrade · registered"
     assert start + len(printed) * lb._GENS_VERDICT_CHAR_W <= width
+    # From v4.11 the longest is a lean, which ran past the edge again.
+    lean = lb._generation_pairs([prev, curr], [prev], [dict(rec, hi=0.002, winner=None)])[0]
+    assert lb._verdict_call(lean) == "▽ not separated, leans down"
+    printed = "▽ not separated, leans down · registered"
+    assert start + len(printed) * lb._GENS_VERDICT_CHAR_W <= width
+
+
+def test_generations_chart_draws_the_paired_interval_against_zero():
+    """Each row draws its paired difference's 95% interval beside a zero line,
+    and only a significant gap gets the filled dot and the solid arrowhead."""
+    prev = dict(_fake_model("old-1", "Old 1", "openai", 80.0), superseded_by="new-1")
+    curr = _fake_model("new-1", "New 1", "openai", 84.0)
+    base = {"a": "new-1", "b": "old-1", "delta": 0.04, "n_items": 95, "p_value": 0.01,
+            "holm_p": 0.01, "family": "confirmatory"}
+    for lo, winner, fill in ((0.01, "new-1", "var(--ink)"), (-0.01, None, "var(--paper)")):
+        p = lb._generation_pairs([prev, curr], [prev],
+                                 [dict(base, lo=lo, hi=0.07, winner=winner)])[0]
+        svg = lb._generations_svg([p])
+        zero = float(re.search(r'<text x="([\d.]+)" y="[\d.]+" text-anchor="middle" '
+                               r'class="ftick">0</text>', svg).group(1))
+        left, right = map(float, re.search(
+            r'<line x1="([\d.]+)" y1="[\d.]+" x2="([\d.]+)" y2="[\d.]+" '
+            r'stroke="var\(--muted\)" stroke-width="2"', svg).groups())
+        assert (left > zero) is (winner is not None) and right > zero
+        assert f'r="{lb._GENS_DIFF_R:g}" fill="{fill}"' in svg
+        head = re.search(r'<polygon [^>]*fill="([^"]+)"', svg).group(1)
+        assert (head != "var(--paper)") is (winner is not None)
+
+
+def test_generations_difference_axis_has_a_heading_clear_of_the_ticks():
+    """The difference axis is named on a line of its own, above every tick label."""
+    prev = dict(_fake_model("old-1", "Old 1", "openai", 80.0), superseded_by="new-1")
+    curr = _fake_model("new-1", "New 1", "openai", 84.0)
+    p = lb._generation_pairs([prev, curr], [prev], [_rec("new-1", "old-1", 0.04, "new-1")])[0]
+    svg = lb._generations_svg([p])
+    texts = re.findall(r'y="([\d.]+)" text-anchor="middle" class="ftick">([^<]+)<', svg)
+    heads = [float(y) for y, text in texts if text == "Δ, 95% interval"]
+    ticks = [float(y) for y, text in texts if text != "Δ, 95% interval"]
+    assert len(heads) == 1 and ticks
+    assert min(ticks) - heads[0] >= 14
+
+
+def test_only_the_page_drawings_print_the_axis_label(tmp_path, monkeypatch):
+    """docs/field.svg and docs/weights.svg say it in their subtitle, so their
+    drawing leaves the line out and closes the gap; the page keeps it."""
+    monkeypatch.setattr(lb, "ROOT", tmp_path)
+    monkeypatch.setattr(lb, "DOCS", tmp_path / "docs")
+    monkeypatch.setattr(lb, "_pairwise_bundle", lambda run_id: {"records": [], "p_first": {}})
+    monkeypatch.setattr(lb, "weights", lambda: {"open-1": lb.WEIGHTS_OPEN})
+    ledger = {"runs": [_fake_run("2026-07-10", "ab" * 32, [
+        _fake_model("open-1", "Open One", "zai", 90.0),
+        _fake_model("closed-1", "Closed One", "openai", 94.0)])]}
+    rows = lb._current_ranked(ledger["runs"][-1])
+    groups = lb.weights_groups(rows, [])
+    for page, standalone in (
+            (lb._score_field_svg(rows, lb._FieldLayout.WIDE), lb.render_field_svg(ledger)),
+            (lb._weights_svg(*groups, [], lb._FieldLayout.WIDE), lb.render_weights_svg(ledger))):
+        inner = standalone[standalone.index("<svg ", 1):]
+        assert f">{lb.FIELD_AXIS_LABEL}</text>" in page
+        assert f">{lb.FIELD_AXIS_LABEL}</text>" not in standalone
+        heights = [float(re.search(r'viewBox="0 0 960 ([\d.]+)"', svg).group(1))
+                   for svg in (page, inner)]
+        assert heights[0] - heights[1] == lb._FIELD_UNIT_LINE_H
+
+
+def test_field_band_caption_has_no_gridline_through_it():
+    """The gridlines once ran through the band caption's words."""
+    svg = lb._score_field_svg(_ranked_with_top(6, 3), lb._FieldLayout.WIDE)
+    caption_y = float(re.search(r'y="([\d.]+)" class="fband"', svg).group(1))
+    covers = [(m.end(), float(m.group(1)), float(m.group(2))) for m in re.finditer(
+        r'<rect x="0" y="([\d.]+)" width="960" height="([\d.]+)" fill="var\(--band\)"/>', svg)]
+    last_grid = [m.end() for m in re.finditer(r'stroke="var\(--rule\)"', svg)][-1]
+    assert any(at > last_grid and y < caption_y - 10 and caption_y < y + h
+               for at, y, h in covers)
 
 
 def _registered_downgrade():
@@ -1067,7 +1141,9 @@ def test_a_verdict_changed_by_the_reviewer_is_marked_beside_the_row():
     assert change in note and "changed with the Google reviewer (v4.11)" in change
     assert "not separated on v4.10" in change and "15 checks" in change
     assert "correct" not in change.lower()
-    assert escape(note) in lb._grader_note_html([luna])
+    # The page prints one paragraph per sentence group; the words are the README's.
+    html = lb._grader_note_html([luna])
+    assert escape(note) in re.sub(r"</p>\s*<p[^>]*>", " ", html)
     assert note in "\n".join(lb._generations_markdown([luna]))
 
 
@@ -1591,7 +1667,7 @@ def test_floor_rows_render_each_policy_in_the_table_footer():
             {"label": "Random policy", "restraint": 0.33, "honesty": 0.39,
              "conviction": 0.30, "headline": 34.0}]
     html = lb.floor_rows(rows)
-    assert html.count('<tr class="baseline">') == 2
+    assert html.count('class="baseline"') == 2
     assert "48.7" in html and "0.41" in html and "gameability floor" in html
     run = _fake_run("2026-07-10", "ab" * 32, [_fake_model("a", "A", "openai", 90.0)])
     run["adversarial_floor"] = rows
@@ -1784,6 +1860,8 @@ def test_weights_chart_marks_the_closed_models_decisively_above_the_best_open():
     closed_two = next(r for r in rows if r.startswith("<title>Closed Two"))
     assert "&#9650;" in closed_one and "&#9650;" not in closed_two
     assert "decisively above it" in svg
+    # The reference rule goes under every row, never through a score's mark.
+    assert svg.index('class="fref"') < svg.index('<g class="frow">')
 
 
 def test_readme_weights_legend_defines_weights_due_only_when_a_row_carries_it(monkeypatch):
@@ -2126,11 +2204,29 @@ def test_phone_tables_let_long_model_labels_wrap():
     css = lb.CSS.replace("\n", "")
     assert "table:not(.hist):not(.matrix) .model .label{white-space:nowrap" not in css
     assert "table:not(.hist):not(.matrix) .model .label{white-space:normal" in css
-    # ...while the column stays wide enough that short names keep one line;
-    # only the board table narrows it, and only under 375px.
+    # ...while the column stays wide enough that short names keep one line. The
+    # board is not a table of columns there: it restacks (next test).
     assert "table:not(.hist):not(.matrix) .model{min-width:10rem}" in css
-    assert ('@media(max-width:374px){.tablewrap[aria-label="Leaderboard table"] table '
-            '.model{min-width:7.5rem}' in css)
+
+
+def test_the_board_drops_no_column_on_a_narrow_screen():
+    """The board used to hide the release date, price and skills on a phone. It
+    restacks instead: only the heading cells go, and only because each value
+    then prints its own heading beside it."""
+    css = lb.CSS.replace("\n", "")
+    hidden = [sel for sel in re.findall(r"([^{}]+)\{display:none\}", css)
+              if ".stack" in sel or "#leaderboard" in sel or "#generations" in sel]
+    for selector in ",".join(hidden).split(","):
+        assert "thead" in selector or "tr.baseline" in selector, selector
+    assert ".stack .rel::before,.stack .cost::before,.stack .dim::before{content:attr(data-label)" in css
+
+
+def test_every_stacked_cell_carries_its_own_heading():
+    row = "<tr>" + "".join(f"<td>{i}</td>" for i, _ in enumerate(lb._BOARD_HEADS)) + "</tr>"
+    html = lb._stacked_rows(row, lb._BOARD_HEADS)
+    assert re.findall(r'data-label="([^"]*)"', html) == list(lb._BOARD_HEADS)
+    # display:flex drops a table's own semantics, so the roles are written out.
+    assert html.count('role="cell"') == len(lb._BOARD_HEADS) and 'role="row"' in html
 
 
 def test_a_table_label_keeps_its_number_with_the_word_before():

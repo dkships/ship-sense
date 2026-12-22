@@ -61,7 +61,7 @@ def test_row_reads_as_unranked_with_its_reason(tmp_path, monkeypatch):
     html = lb.render_html(ledger)
     row = html.split("Provisional&nbsp;0")[1].split("</tr>")[0]
     assert f"Provisional, not ranked. {escape(REASON)}" in row
-    assert '<td class="rrange">&mdash;</td>' in row
+    assert 'class="rrange">&mdash;</td>' in row
     assert "<b>Provisional</b> rows (Provisional 0) are shown but not ranked" in html
     md = lb.render_markdown(ledger)
     line = next(l for l in md.splitlines() if "Provisional 0" in l)

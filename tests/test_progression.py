@@ -339,6 +339,25 @@ def test_card_draws_the_best_score_by_release_date(tmp_path, monkeypatch):
     for label in ("Lab A 2", "Lab A 1", "Lab B Pro", "Lab C Max"):
         assert label not in chart
     assert "var(--" not in svg                     # literal colors: it is a standalone file
+    # The other models are quiet dots under the line; only its two ends are ink,
+    # so no lab's marks pile up over the newest step.
+    marks = re.findall(r'<circle [^>]*fill="(#[0-9a-f]+)"', chart)
+    assert set(marks) == {lb._CARD_OTHER_DOT, lb._CARD_INK} and marks.count(lb._CARD_INK) == 2
+    line = chart.index('id="card-frontier"')
+    assert chart.rindex(f'fill="{lb._CARD_OTHER_DOT}"') < line < chart.index(
+        f'fill="{lb._CARD_INK}" stroke=')
+
+
+def test_the_published_card_labels_the_newest_best():
+    """With the December releases on the board, the placer found no clear spot
+    for the newest best's score and the card dropped it."""
+    ledger = lb.load_ledger(lb.LEDGER)
+    run = ledger["runs"][-1]
+    _, previous = lb.split_generations(run["models"])
+    points, _ = lb._progress_data(ledger["runs"], run["models"], previous)
+    newest = pg.frontier(points, pg.Metric.SCORE)[-1].value(pg.Metric.SCORE)
+    chart = lb._card_progress(ledger["runs"])
+    assert f">{lb._prog_fmt(newest, pg.Metric.SCORE)}</text>" in chart
 
 
 def test_card_leaves_a_clean_slot_without_release_dates(tmp_path, monkeypatch):
