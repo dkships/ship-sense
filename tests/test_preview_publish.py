@@ -248,7 +248,7 @@ def test_page_previews_section_matches_previews_json():
     if not section:
         assert 'id="previews"' not in page
         return
-    assert section in page
+    assert lb._fold_section(section) in page
 
 
 def test_committed_previews_json_is_aggregate_only():
