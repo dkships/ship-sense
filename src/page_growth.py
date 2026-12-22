@@ -16,8 +16,9 @@ from html import escape
 ERROR_TICKS = (48, 24, 12, 6, 3)      # each line is half the one above it
 ERROR_RANGE = (1.9, 72.0)
 COST_TICKS = (10, 1, 0.1)
-COST_RANGE = (0.1, 14.0)
-BAR_TOP = 56.0                    # per cent of possible credit at the top of a bar panel
+COST_RANGE = (0.1, 20.0)
+MISS_SCALE = 50                   # per cent of possible credit at the scale's end
+LABEL_STEP = 0.85                 # name a new best at least 15% below the last one named
 EDGE_DAYS = 24                    # room before the first and after the last date
 LAST_TICK = 96.0                  # a date label past this would leave the plot
 
@@ -27,47 +28,66 @@ MISS_TITLE = "Which mistakes are going away"
 COST_TITLE = "What a good score costs"
 
 CSS = """
-.grow{margin-bottom:8px}
-.grow h3{font:600 1.5rem/1.2 var(--head);color:var(--ink);margin:0 0 6px;text-wrap:balance}
-.grow figure{margin:0 0 24px}
-.grow .gsub{color:var(--text);max-width:46em;margin:0 0 20px;text-wrap:pretty}
-.grow .gfoot{font-size:.875rem;line-height:1.55;color:var(--muted);max-width:60em;margin:16px 0 0}
-.gplot{position:relative;height:340px;margin:0 8px 28px 34px;border-bottom:1px solid var(--line)}
+.grow h3{font:600 1.75rem/1.2 var(--head);letter-spacing:-.01em;color:var(--ink);text-wrap:balance}
+.grow :is(h3,.gsub,.gfoot,figure>.gdetail){max-width:var(--col);margin-left:auto;margin-right:auto}
+/* five periods with their intervals need the page's whole measure */
+.grow .gmiss~.gdetail{max-width:none}
+.grow h3{margin-top:0;margin-bottom:.75rem}
+.grow figure{margin:0 0 7rem;font-family:var(--read)}
+.grow .gsub{font:400 1.0625rem/1.65 var(--prose);color:var(--text);margin-top:0;margin-bottom:2.75rem;text-wrap:pretty}
+.grow .gfoot{font-size:.875rem;line-height:1.6;color:var(--muted);margin-top:1.75rem;margin-bottom:1.25rem}
+.gplot{position:relative;height:30rem;margin:0 .5rem 4rem 2.75rem;border-bottom:1px solid var(--grey)}
 .gplot>*{position:absolute}
 .gplot .gy{left:0;right:0;border-top:1px solid var(--rule)}
-.gplot .gy span{position:absolute;right:100%;top:0;transform:translateY(-50%);padding-right:8px;
- font-size:12px;color:var(--muted);white-space:nowrap}
-.gplot .gx{top:100%;padding-top:7px;font-size:12px;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
-.gplot .gpt{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--panel);
- border:1.5px solid var(--grey)}
-.gplot .grec{width:12px;height:12px;margin:-6px 0 0 -6px;background:var(--ink);border:2px solid var(--panel)}
+.gplot .gy span{position:absolute;right:100%;top:0;transform:translateY(-50%);padding-right:.75rem;
+ font-size:.875rem;color:var(--muted);white-space:nowrap}
+.gplot .gx{top:100%;padding-top:.75rem;font-size:.875rem;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
+.gplot .gpt{width:.5625rem;height:.5625rem;transform:translate(-50%,-50%);border-radius:50%;background:var(--quiet)}
+.gplot .grec{width:1rem;height:1rem;background:var(--c);border:2.5px solid var(--panel)}
 .gplot .gh{border-top:2px solid var(--ink);margin-top:-1px}
 .gplot .gv{border-left:2px solid var(--ink);margin-left:-1px}
-.gplot .glab{font-size:13px;line-height:1.3;color:var(--ink);white-space:nowrap;background:var(--panel);padding:0 3px}
-.gplot .glab b{font-weight:700}
+.gplot .glab{font-size:.875rem;line-height:1.3;color:var(--ink);white-space:nowrap}
+.gplot .glab b{font-weight:600;font-size:1rem}
 .gplot .glab i{font-style:normal;color:var(--muted)}
+#cost .gplot{margin-right:9.5rem}
+#cost .glab{background:var(--panel);padding:0 .25rem 0 0}
+#cost .gend{left:100%;transform:translateY(-.75rem);padding-left:.75rem}
 .gplot .gl80{border-color:var(--grey)}.gplot .gl90{border-color:var(--muted)}
-.gmiss{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 32px;margin:0;padding:0;list-style:none}
-.gmiss li{display:flex;flex-direction:column}.gmiss li .gbars{margin-top:auto}
-.gmiss h4{padding-bottom:10px;font:600 15px/1.35 var(--read);color:var(--ink);margin:0;text-wrap:balance}
-.gmiss h4 span{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
-.gbars{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;height:118px;
- border-bottom:1px solid var(--line);margin-top:10px}
-.gbars div{position:relative}
-.gbars s{position:absolute;left:0;right:0;bottom:0;background:var(--grey);border-radius:3px 3px 0 0;text-decoration:none}
-.gbars .gnow s{background:var(--ink)}
-.gbars b{position:absolute;left:-4px;right:-4px;text-align:center;font-size:12.5px;font-weight:400;color:var(--ink);
- line-height:1;padding-bottom:5px}
-.gbars .gnow b{font-weight:700}
-.gwhen{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;font-size:11.5px;line-height:1.3;
- color:var(--muted);text-align:center;margin-top:6px}
+
+/* one row per kind of mistake: where it was, where it is */
+.gmiss{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+.gmiss li{display:grid;grid-template-columns:20rem minmax(0,1fr) repeat(3,5.5rem);gap:0 1rem;align-items:center;
+ min-height:4rem;border-top:1px solid var(--rule)}
+.gmiss li:last-child{border-bottom:1px solid var(--rule)}
+.gmiss .ghead{min-height:0;padding-bottom:.75rem;border:0;align-items:end;font-size:.8125rem;line-height:1.35;color:var(--muted)}
+.gmiss h4{margin:0;font:600 1rem/1.35 var(--read);color:var(--ink)}
+.gmiss h4 span{display:block;font-weight:400;font-size:.8125rem;color:var(--muted)}
+.gmiss b,.ghead span{font-weight:400;text-align:right}
+.gmiss b{font-size:1rem;color:var(--muted)}
+.gmiss .gnow{font-weight:600;color:var(--ink)}
+.gtrack{position:relative;height:1.25rem}
+.gtrack>*{position:absolute;top:50%;transform:translate(-50%,-50%)}
+.gtrack .grun{height:.375rem;border-radius:.1875rem;background:var(--rule);transform:translateY(-50%)}
+.gtrack .gwas{width:.875rem;height:.875rem;border-radius:50%;background:var(--panel);border:2px solid var(--grey)}
+.gtrack .gis{width:1rem;height:1rem;border-radius:50%;background:var(--ink)}
+.gtrack .gtop{width:.1875rem;height:1.375rem;border-radius:.125rem;background:var(--ink);box-shadow:0 0 0 2px var(--panel)}
+.gkey{display:flex;flex-wrap:wrap;gap:.25rem 1.75rem;margin:0 0 1.5rem;font-size:.875rem;color:var(--text)}
+.gkey span{display:inline-flex;align-items:center;gap:.5rem}
+.gkey .gtrack{width:1rem}
+.gkey .gtrack i{left:50%}
 .grow table{width:100%}
 .grow td.n,.grow th.n{text-align:right;white-space:nowrap}
-@media(max-width:1180px){.gmiss{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.gmiss{grid-template-columns:minmax(0,1fr);gap:26px}.gmiss h4{min-height:0}
- .gplot{height:300px}.gplot .glab{font-size:12px}.gplot .gmid,#cost .glab i,#cost .glab br{display:none}.gbars{height:104px}}
-@media(forced-colors:active){.gbars s,.gplot .grec{forced-color-adjust:none;background:CanvasText}}
-@media print{.gbars s,.gplot .gpt{print-color-adjust:exact}}
+@media(max-width:1000px){.gmiss li{grid-template-columns:15rem minmax(0,1fr) repeat(3,3.75rem);gap:0 .75rem}}
+@media(max-width:760px){.grow figure{margin-bottom:4.5rem}.grow h3{font-size:1.5rem}
+ .grow .gsub{margin-bottom:1.75rem}
+ .gplot{height:22rem;margin-left:2.25rem}.gplot .gmid,#cost .glab i,#cost .glab br{display:none}
+ #cost .gplot{margin-right:6.75rem}
+ .gmiss li{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem .5rem;padding:1rem 0}
+ .gmiss li>:is(h4,.gtrack){grid-column:1/-1}.gmiss .ghead{padding:0 0 .75rem}.ghead>i{display:none}
+ .gmiss b,.ghead span{text-align:left}}
+@media(max-width:374px){#cost .glab{font-size:.6875rem}}
+@media(forced-colors:active){.gtrack .gis,.gtrack .gtop,.gplot .grec{forced-color-adjust:none;background:CanvasText}}
+@media print{.gtrack *,.gplot .gpt{print-color-adjust:exact}}
 """
 
 
@@ -139,6 +159,15 @@ def _table(summary: str, heads: list[str], rows: list[list[str]]) -> str:
 
 # --- the three charts ---------------------------------------------------------
 
+def _named(record: list[dict]) -> list[dict]:
+    """The new bests that get a label: the first, each clear step down, the last."""
+    named = record[:1]
+    for p in record[1:]:
+        if p["errors"] <= named[-1]["errors"] * LABEL_STEP or p is record[-1]:
+            named.append(p)
+    return named
+
+
 def _pace(data: dict, name: Callable) -> str:
     pace = data["pace"]
     points, every, best = pace["points"], pace["every_model"], pace["record_setters"]
@@ -148,19 +177,25 @@ def _pace(data: dict, name: Callable) -> str:
     marks = ""
     for p in sorted(points, key=lambda p: p["record"]):
         tip = f'{p["label"]}, {name(p["provider"])}, {_month(p["released"])}: {p["errors"]:.1f} per 100'
+        ink = f'--c:var(--{p["provider"]});' if p["record"] else ""
         marks += (f'<i class="gpt{" grec" if p["record"] else ""}" title="{escape(tip)}" '
-                  f'style="left:{plot.x(p["released"]):.2f}%;top:{plot.y(p["errors"]):.2f}%"></i>')
+                  f'style="{ink}left:{plot.x(p["released"]):.2f}%;top:{plot.y(p["errors"]):.2f}%"></i>')
     first, last = record[0], record[-1]
-    labels = (f'<span class="glab" style="left:{plot.x(first["released"]):.2f}%;top:{plot.y(first["errors"]):.2f}%;'
-              f'transform:translate(-6px,calc(-100% - 7px))"><b>{first["errors"]:.1f}</b> {escape(first["label"])}</span>'
-              f'<span class="glab" style="right:{100 - plot.x(last["released"]):.2f}%;top:{plot.y(last["errors"]):.2f}%;'
-              f'transform:translate(-12px,6px)"><b>{last["errors"]:.1f}</b> {escape(last["label"])}</span>')
+    labels = ""
+    for p in _named(record):
+        # Every other dot sits above the line, so the space below and left of a new
+        # best is free. Nothing is above the first.
+        ends = p is first or p is last
+        place = (f'left:{plot.x(p["released"]):.2f}%;transform:translate(-.5rem,calc(-100% - .625rem))' if p is first else
+                 f'right:{100 - plot.x(p["released"]):.2f}%;transform:translate(-.5rem,.375rem)')
+        labels += (f'<span class="glab{"" if ends else " gmid"}" style="top:{plot.y(p["errors"]):.2f}%;{place}">'
+                   f'<b>{p["errors"]:.1f}</b> {escape(p["label"])}</span>')
     line = _steps([(plot.x(p["released"]), plot.y(p["errors"])) for p in record], 100)
     rows = [[escape(p["label"]), _month(p["released"]), f'{p["errors"]:.1f}'] for p in record]
-    return f"""<figure class="sheet" id="pace">
+    return f"""<figure id="pace">
 <h3>{PACE_TITLE}</h3>
 <p class="gsub">Errors per 100 graded checks, by release date. Each line on the scale is half the one
-above it. Filled dots made fewer errors than every model before them.</p>
+above it. Large dots made fewer errors than every model before them.</p>
 <div class="gplot" role="img" aria-label="Errors per 100 checks fell from {first["errors"]:.1f} ({escape(first["label"])},
 {_month(first["released"])}) to {last["errors"]:.1f} ({escape(last["label"])}, {_month(last["released"])}); values in the table below">
 {_grid(plot, ERROR_TICKS, str)}{line}{marks}{labels}</div>
@@ -173,35 +208,47 @@ all from one lab. The fit describes the past; it does not forecast.</p>
 </figure>"""
 
 
+def _share(value: float) -> str:
+    """A whole per cent, with one decimal under 1."""
+    return f"{value:.0f}%" if value >= 1 else f"{value:.1f}%"
+
+
 def _misses(data: dict) -> str:
     groups = data["groups"]
-    panels = ""
+    then, since, top = 0, len(groups) - 2, len(groups) - 1      # the three periods drawn
+
+    def at(value: float) -> str:
+        return f"{100 * value / MISS_SCALE:.1f}%"
+
+    items = ""
     for miss in data["misses"]:
-        bars = ""
-        for group, cell in zip(groups, miss["cells"]):
-            height = 100 * cell["value"] / BAR_TOP
-            tip = f'{group["label"]}: {cell["value"]}% [{cell["lo"]}, {cell["hi"]}]'
-            now = ' class="gnow"' if group is groups[-1] else ""
-            bars += (f'<div{now} title="{escape(tip)}"><s style="height:{height:.1f}%"></s>'
-                     f'<b style="bottom:{height:.1f}%">{cell["value"]:.0f}%</b></div>'
-                     if cell["value"] >= 1 else
-                     f'<div{now} title="{escape(tip)}"><s style="height:{height:.1f}%"></s>'
-                     f'<b style="bottom:{height:.1f}%">{cell["value"]:.1f}%</b></div>')
-        when = "".join(f"<span>{escape(g['label'])}</span>" for g in groups)
-        panels += (f'<li><h4>{escape(miss["label"])}<span>{miss["skill"].capitalize()}</span></h4>'
-                   f'<div class="gbars" aria-hidden="true">{bars}</div>'
-                   f'<div class="gwhen" aria-hidden="true">{when}</div></li>')
+        was, now, best = (miss["cells"][i]["value"] for i in (then, since, top))
+        low, high = min(was, now, best), max(was, now, best)
+        tip = "; ".join(f'{g["label"]}: {c["value"]}% [{c["lo"]}, {c["hi"]}]'
+                        for g, c in zip(groups, miss["cells"]))
+        items += (f'<li><h4>{escape(miss["label"])}<span>{miss["skill"].capitalize()}</span></h4>'
+                  f'<div class="gtrack" title="{escape(tip)}" aria-hidden="true">'
+                  f'<i class="grun" style="left:{at(low)};width:{at(high - low)}"></i>'
+                  f'<i class="gwas" style="left:{at(was)}"></i><i class="gis" style="left:{at(now)}"></i>'
+                  f'<i class="gtop" style="left:{at(best)}"></i></div>'
+                  f'<b>{_share(was)}</b><b class="gnow">{_share(now)}</b><b>{_share(best)}</b></li>')
+    heads = "".join(f"<span>{escape(groups[i]['label'])}</span>" for i in (then, since, top))
+    marks = "".join(f'<span><i class="gtrack"><i class="{cls}"></i></i>{escape(words)}</span>' for cls, words in (
+        ("gwas", f"Models released {groups[then]['label'].lower().replace('jun', 'Jun')}"),
+        ("gis", f"Released {groups[since]['label']}"),
+        ("gtop", "The five highest-scoring current models")))
     rows = [[escape(m["label"])] + [f'{c["value"]} [{c["lo"]}, {c["hi"]}]' for c in m["cells"]]
             for m in data["misses"]]
     counts = ", ".join(f'{g["label"]} ({g["models"]})' for g in groups)
-    return f"""<figure class="sheet" id="misses">
+    return f"""<figure id="misses">
 <h3>{MISS_TITLE}</h3>
 <p class="gsub">Share of the credit lost to each kind of mistake, out of the credit where that mistake was
-possible, by when the models came out. The dark bar is the five highest-scoring
-current models, picked by score, so it is a best case and not the next step in time.</p>
-<ul class="gmiss">{panels}</ul>
+possible, by when the models came out. The five highest-scoring current models are picked by
+score, so they are a best case and not the next step in time.</p>
+<p class="gkey" aria-hidden="true">{marks}</p>
+<ul class="gmiss"><li class="ghead"><i></i><i></i>{heads}</li>{items}</ul>
 <p class="gfoot">Models in each group: {escape(counts)}. A miss is a disagreement with the documented
-answer. All eight panels share one scale.</p>
+answer. All eight rows share one scale, from 0 to {MISS_SCALE}%; the table has the periods between.</p>
 {_table("Every figure with its 95% interval", ["Percent of possible credit lost"] + [escape(g["label"]) for g in groups], rows)}
 </figure>"""
 
@@ -216,15 +263,14 @@ def _cost(data: dict) -> str:
         points = [(plot.x(s["released"]), plot.y(s["cost"])) for s in level["steps"]]
         drawn += _steps(points, 100, f' gl{level["score"]}')
         drawn += (f'<span class="glab" style="left:{points[0][0]:.2f}%;top:{points[0][1]:.2f}%;'
-                  f'transform:translate(-3px,calc(-100% - 5px))"><b>{_money(first["cost"])}</b><br>'
+                  f'transform:translate(0,calc(-100% - .5rem))"><b>{_money(first["cost"])}</b><br>'
                   f'<i>{escape(first["label"])}</i></span>')
-        drawn += (f'<span class="glab" style="right:0;top:{points[-1][1]:.2f}%;text-align:right;'
-                  f'transform:translate(0,5px)"><b>{level["score"]}+: {_money(last["cost"])}</b> '
-                  f'<i>{escape(last["label"])}</i></span>')
+        drawn += (f'<span class="glab gend" style="top:{points[-1][1]:.2f}%"><b>{_money(last["cost"])}</b> '
+                  f'for {level["score"]}+<br><i>{escape(last["label"])}</i></span>')
         rows += [[f'{level["score"]} or more', escape(s["label"]), _month(s["released"]),
                   f'{s["score"]:.1f}', _money(s["cost"])] for s in level["steps"]]
     low = levels[0]
-    return f"""<figure class="sheet" id="cost">
+    return f"""<figure id="cost">
 <h3>{COST_TITLE}</h3>
 <p class="gsub">The cheapest full run by any model scoring at least {", ".join(str(v["score"]) for v in levels[:-1])} or
 {levels[-1]["score"]}. At today's list prices, the first model to reach {low["score"]} ({escape(low["steps"][0]["label"])},
@@ -240,12 +286,12 @@ use the score itself, not its interval.</p>
 
 # --- the README's copy of the first chart ---------------------------------------
 
-SVG_W, SVG_H = 960, 470
-SVG_PLOT = (58, 92, 936, 400)      # left, top, right, bottom
+SVG_W, SVG_H = 960, 560
+SVG_PLOT = (58, 96, 936, 480)      # left, top, right, bottom
 SVG_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 
 
-def render_svg(data: dict, inks: dict) -> str:
+def render_svg(data: dict, inks: dict, lab_ink: Callable[[str], str]) -> str:
     """docs/growth.svg: literal colours and system type, because GitHub shows it
     as an image. The figures are in growth.json."""
     pace = data["pace"]
@@ -273,21 +319,21 @@ def render_svg(data: dict, inks: dict) -> str:
                           for i, p in enumerate(record)) + f"H{right}"
     for p in points:
         if not p["record"]:
-            out += (f'<circle cx="{at(p)[0]:.1f}" cy="{at(p)[1]:.1f}" r="4" fill="{inks["panel"]}" '
-                    f'stroke="{inks["grey"]}" stroke-width="1.5"/>')
+            out += (f'<circle cx="{at(p)[0]:.1f}" cy="{at(p)[1]:.1f}" r="4" fill="{inks["quiet"]}"/>')
     out += f'<path d="{path}" fill="none" stroke="{inks["ink"]}" stroke-width="2"/>'
     for p in record:
-        out += (f'<circle cx="{at(p)[0]:.1f}" cy="{at(p)[1]:.1f}" r="5.5" fill="{inks["ink"]}" '
+        out += (f'<circle cx="{at(p)[0]:.1f}" cy="{at(p)[1]:.1f}" r="7" fill="{lab_ink(p["provider"])}" '
                 f'stroke="{inks["panel"]}" stroke-width="2"/>')
-    first, last = record[0], record[-1]
-    out += text(at(first)[0] - 5, at(first)[1] - 13, f'{first["errors"]:.1f}  {escape(first["label"])}', 14, "ink")
-    out += text(at(last)[0] - 12, at(last)[1] + 20, f'{last["errors"]:.1f}  {escape(last["label"])}', 14, "ink",
-                'text-anchor="end"')
+    for p in _named(record):
+        x, y = at(p)
+        words = f'<tspan font-weight="600">{p["errors"]:.1f}</tspan>  {escape(p["label"])}'
+        out += (text(x - 6, y - 15, words, 14, "ink") if p is record[0] else
+                text(x - 9, y + 20, words, 14, "ink", 'text-anchor="end"'))
     out += text(24, SVG_H - 16, f'Ship Sense {data["version"]}, {every["models"]} models. Errors halve every {every["months"]} months [{every["lo"]}, {every["hi"]}] '
                 f'under the score’s grader, {word["months"]} [{word["lo"]}, {word["hi"]}] under the older one.', 13)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SVG_W} {SVG_H}" width="{SVG_W}" height="{SVG_H}" '
-            f'font-family="{SVG_FONT}"><rect x=".5" y=".5" width="{SVG_W - 1}" height="{SVG_H - 1}" rx="8" '
-            f'fill="{inks["panel"]}" stroke="{inks["line"]}"/>{out}</svg>\n')
+            f'font-family="{SVG_FONT}"><rect width="{SVG_W}" height="{SVG_H}" '
+            f'fill="{inks["panel"]}"/>{out}</svg>\n')
 
 
 def render(data: dict | None, provider_name: Callable) -> str:
@@ -295,4 +341,4 @@ def render(data: dict | None, provider_name: Callable) -> str:
     if not data:
         return ""
     return (f'<div class="grow" id="growth">\n{_pace(data, provider_name)}\n{_misses(data)}\n'
-            f'{_cost(data)}\n<h3>{SCORES_HEAD}</h3>\n</div>')
+            f'{_cost(data)}\n</div>')

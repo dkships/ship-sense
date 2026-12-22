@@ -305,14 +305,14 @@ def test_write_pages_writes_and_clears_the_progress_svg(tmp_path, monkeypatch):
 # --------------------------------------------------------------------------- #
 # Page order and the share card
 # --------------------------------------------------------------------------- #
-def test_page_puts_the_limits_first_then_the_board():
-    """After the hero: what the test can't tell you, what we measure, the
-    leaderboard, the record, then progress over time and the specialist
-    views. The jump links follow the sections' order."""
+def test_page_reads_in_the_order_of_a_paper():
+    """After the hero's result: what is measured, progress over time, the full
+    board, the limits, the record, then the specialist views. The jump links
+    follow the sections' order."""
     html = lb.render_html(_ledger())
     sections = re.findall(r'<section id="([\w-]+)"', html)
-    assert sections[:5] == ["limits", "measure", "leaderboard", "progress", "record"]
-    assert html.index('<header class="hero">') < html.index('<section id="limits"')
+    assert sections[:5] == ["measure", "progress", "leaderboard", "limits", "record"]
+    assert html.index('<header class="hero">') < html.index('<section id="measure"')
     nav = html.split('<nav class="jump"')[1].split("</nav>")[0]
     assert re.findall(r'<a href="#([\w-]+)">', nav) == sections
 

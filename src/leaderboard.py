@@ -1759,27 +1759,27 @@ _WIN_INK, _LOSS_INK = "#0f766e", "#9a5b00"
 # One step lighter on the dark panel: 3:1 against it as a cell, and still 4.5:1
 # under the cell's pale mark.
 _WIN_INK_DARK, _LOSS_INK_DARK = "#107d74", "#a36000"
-# The page's own colors, around the chart inks: an enamel ground, white panels
-# that carry every chart and table, and one yellow. Yellow means "could rank #1"
+# The page's own colors, around the chart inks: white paper that every chart and
+# table sits on directly, and one yellow. Yellow means "could rank #1"
 # or the documented answer, and nothing else. Inside a chart `band` is that
 # yellow's tint; on the page it is a grey surface (code, the archive banner),
 # so the charts get _TOKENS back (see _root_css).
-_PAGE_TOKENS = {"ground": "#d6dfdf", "panel": _TOKENS["paper"], "ink": _TOKENS["ink"],
+_PAGE_TOKENS = {"ground": "#ffffff", "panel": "#ffffff", "ink": _TOKENS["ink"],
                 "ink2": _TOKENS["muted"], "zone": "#ffd83d", "zone-t": _TOKENS["band"],
                 "grey": "#78909a", "line": _TOKENS["quiet"], "hair": _TOKENS["rule"],
                 "paper": _TOKENS["paper"], "text": _TOKENS["text"],
-                "muted": _TOKENS["muted"], "rule": _TOKENS["rule"], "band": "#e6eded",
+                "muted": _TOKENS["muted"], "rule": _TOKENS["rule"], "band": "#f2f6f6",
                 "quiet": _TOKENS["quiet"], "on-zone": _TOKENS["ink"], "zone-line": "#eadf9f",
                 "win-t": "rgba(15,118,110,.14)", "loss-t": "rgba(154,91,0,.13)"}
 # The same page after dark: a visitor whose system asks for a dark page gets the
-# enamel inverted, deep panels on a deeper ground with pale ink. Yellow keeps its
+# paper inverted, a deep ground with pale ink. Yellow keeps its
 # one meaning and its hue; its tint becomes a dark gold band, and text set on the
 # full yellow stays the light page's ink (`on-zone`). Every text pair is at least
 # 4.5:1 and every mark at least 3:1 (tests/test_page_shell.py holds both).
-_DARK_TOKENS = {"paper": "#11272f", "ink": "#e9f0f0", "text": "#e9f0f0",
+_DARK_TOKENS = {"paper": "#0d1f26", "ink": "#e9f0f0", "text": "#e9f0f0",
                 "muted": "#a3b7bc", "rule": "#213a43", "band": "#3d3712",
                 "quiet": "#47626b"}
-_DARK_PAGE_TOKENS = {"ground": "#0a1c22", "panel": _DARK_TOKENS["paper"],
+_DARK_PAGE_TOKENS = {"ground": _DARK_TOKENS["paper"], "panel": _DARK_TOKENS["paper"],
                      "ink": _DARK_TOKENS["ink"], "ink2": _DARK_TOKENS["muted"],
                      "zone": _PAGE_TOKENS["zone"], "zone-t": _DARK_TOKENS["band"],
                      "grey": "#7f979f", "line": _DARK_TOKENS["quiet"],
@@ -1790,21 +1790,16 @@ _DARK_PAGE_TOKENS = {"ground": "#0a1c22", "panel": _DARK_TOKENS["paper"],
                      "zone-line": "#5a5020",
                      "win-t": "rgba(15,118,110,.34)", "loss-t": "rgba(154,91,0,.36)"}
 _DARK_MEDIA = "screen and (prefers-color-scheme:dark)"
-# Type: Barlow Semi Condensed for headings and B612, a cockpit-display face, for
-# everything else on the page. The charts keep Public Sans, the face their label
-# fitting is measured in. All are self-hosted from docs/fonts/ (Latin subsets,
-# SIL OFL, licences beside them), so the page makes no external request: a font
-# host would see every visitor's IP. The share card embeds the page's faces
-# (_CARD_FACES). The README SVGs are shown as <img>, which cannot fetch fonts,
-# so they name the system stack.
-_HEAD = '"Barlow Semi Condensed","Arial Narrow",Helvetica,Arial,sans-serif'
-# B612's parentheses read as square brackets, and the page prints both: a system
-# face sets those two glyphs, so "(95% CI)" and "[1.4, 5.6]" differ.
-_PARENS_FAMILY = "Parens"
-_PARENS_FACES = ((400, ("Verdana", "DejaVu Sans")),
-                 (700, ("Verdana Bold", "Verdana-Bold", "DejaVu Sans Bold")))
-_READ = f'{_PARENS_FAMILY},"B612",Verdana,sans-serif'
+# Type: Source Serif 4 for headings and reading text, with its optical sizes, and
+# Public Sans for every chart, table and label. All are self-hosted from
+# docs/fonts/ (Latin subsets, SIL OFL, licences beside them), so the page makes no
+# external request: a font host would see every visitor's IP. The share card
+# embeds its own faces (_CARD_FACES). The README SVGs are shown as <img>, which
+# cannot fetch fonts, so they name the system stack.
+_PROSE = '"Source Serif 4",Charter,Georgia,serif'
+_HEAD = _PROSE
 _SANS = '"Public Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif'
+_READ = _SANS
 _MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 _SYSTEM_SANS = '-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif'
 FONT_DIR = DOCS / "fonts"
@@ -1819,7 +1814,7 @@ class _FontStyle(Enum):
 @dataclass(frozen=True)
 class _FontFace:
     family: str
-    weight: int
+    weight: int | str            # "400 600" for a variable file
     style: _FontStyle
     file: str
 
@@ -1830,15 +1825,18 @@ _CHART_FACES = (_FontFace("Public Sans", 400, _FontStyle.NORMAL, "PublicSans-400
                 _FontFace("Public Sans", 600, _FontStyle.NORMAL, "PublicSans-600-latin.woff"),
                 _FontFace("Public Sans", 400, _FontStyle.ITALIC,
                           "PublicSans-400italic-latin.woff"))
-# The page's faces, preloaded on the page.
-_PAGE_FACES = (_FontFace("Barlow Semi Condensed", 500, _FontStyle.NORMAL,
+# The page's reading faces, one variable file each.
+_PAGE_FACES = (_FontFace("Source Serif 4", "400 600", _FontStyle.NORMAL, "SourceSerif4-latin.woff2"),
+               _FontFace("Source Serif 4", 400, _FontStyle.ITALIC, "SourceSerif4-italic-latin.woff2"))
+# What the first screen sets.
+_PRELOADED = (_PAGE_FACES[0], _CHART_FACES[0], _CHART_FACES[2])
+# The share card carries its own faces inside the file.
+_CARD_FACES = (_FontFace("Barlow Semi Condensed", 500, _FontStyle.NORMAL,
                          "BarlowSemiCondensed-500-latin.woff2"),
                _FontFace("Barlow Semi Condensed", 600, _FontStyle.NORMAL,
                          "BarlowSemiCondensed-600-latin.woff2"),
                _FontFace("B612", 400, _FontStyle.NORMAL, "B612-400-latin.woff2"),
                _FontFace("B612", 700, _FontStyle.NORMAL, "B612-700-latin.woff2"))
-# The share card is set in the page's faces and carries them inside the file.
-_CARD_FACES = _PAGE_FACES
 
 
 def _font_format(face: _FontFace) -> str:
@@ -1847,22 +1845,11 @@ def _font_format(face: _FontFace) -> str:
 
 
 def _font_preloads() -> str:
-    """<link rel=preload> for the page's faces, which the first screen sets, so
-    they arrive before first paint instead of swapping in and shifting the hero
-    (CLS 0.27 at 1024 px without). The charts' face loads when a chart needs it."""
+    """<link rel=preload> for the faces the first screen sets, so they arrive
+    before first paint instead of swapping in and shifting the hero."""
     return "\n".join(f'<link rel="preload" href="{FONT_URL_PREFIX}{f.file}" as="font" '
                      f'type="font/{_font_format(f)}" crossorigin>'
-                     for f in _PAGE_FACES)
-
-
-def _parens_css() -> str:
-    """The reader's own Verdana (local() only, so no request) for "(" and ")"."""
-    out = ""
-    for weight, names in _PARENS_FACES:
-        src = ",".join(f'local("{n}")' for n in names)
-        out += (f'@font-face{{font-family:{_PARENS_FAMILY};font-weight:{weight};'
-                f'src:{src};unicode-range:U+28-29}}')
-    return out
+                     for f in _PRELOADED)
 
 
 def _font_face_css() -> str:
@@ -1890,7 +1877,7 @@ def _root_css() -> str:
     chart = "".join(f"--{name}:{ink};" for name, ink in _TOKENS.items())
     labs = "".join(f"--{lab}:{ink};" for lab, ink in _PROVIDER_INK.items())
     return (f":root{{color-scheme:light;{colors}--win:{_WIN_INK};--loss:{_LOSS_INK};{labs}"
-            f"--head:{_HEAD};--read:{_READ};--sans:{_SANS};--mono:{_MONO}}}"
+            f"--head:{_HEAD};--prose:{_PROSE};--read:{_READ};--sans:{_SANS};--mono:{_MONO}}}"
             f".field,.pkey svg{{{chart}}}" + _dark_css())
 
 
@@ -1945,31 +1932,36 @@ _STANDALONE_ONLY_CSS = """
 """
 
 
-# Type: headings 48 (the finding), 38, 26 and 23px in the head face; reading text
-# 15px, tables and captions 14 and 13, and nothing smaller than 12px. Sentence
-# case everywhere; no tracked capitals.
+# Type: from 761px the root is 18px, so every rem below reads an eighth larger than
+# on a phone. Reading text 1.0625rem in a 42rem column, labels .8125rem and up.
+# Sentence case everywhere; no tracked capitals.
 # The widest page on which the board and the generations table are stacked
 # rows. From 1,140px the table's rows are as short as a desktop's (measured:
 # the score cell stops wrapping at 1,128); at 1,180 the stack caught an
 # 11-inch tablet held sideways.
 STACK_BELOW_PX = 1139
+# From here the board has room for its full cell padding.
+ROOMY_BOARD_PX = 1240
 
-CSS = _parens_css() + _font_face_css() + "\n" + _root_css() + """
+CSS = _font_face_css() + "\n" + _root_css() + """
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;overflow-x:hidden;scroll-padding-top:64px}
-body{margin:0;background:var(--ground);color:var(--text);font:400 .9375rem/1.6 var(--read);
--webkit-font-smoothing:antialiased;overflow-x:clip}
-.wrap{max-width:1400px;margin:0 auto;padding:0 40px}
-.herogrid>*,.defs>*,.trusthead>*,.two>*{min-width:0}
-/* A panel: the white surface every chart and table sits on. */
-.sheet{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:24px}
+@media(min-width:761px){html{font-size:112.5%}}
+body{margin:0;background:var(--ground);color:var(--text);font:400 1rem/1.6 var(--read);
+--col:42rem;-webkit-font-smoothing:antialiased;overflow-x:clip}
+.wrap{max-width:calc(62rem + 80px);margin:0 auto;padding:0 40px}
+/* One reading column down the middle; charts and tables take the full measure. */
+.col,main>section>:is(h2,p,.gdetail,.notes,.choose){max-width:var(--col);margin-left:auto;margin-right:auto}
+.defs>*,.trusthead>*,.two>*{min-width:0}
+/* A chart or table sits on the page itself: no box. */
+.sheet{padding:0}
 a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--muted);
 text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 a:focus-visible,button:focus-visible,.tablewrap:focus-visible,summary:focus-visible,
 abbr:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:2px}
 code{font:.85em var(--mono);background:var(--band);border-radius:3px;padding:.06em .34em}
-b,strong{font-weight:700;color:var(--ink)}
+b,strong{font-weight:600;color:var(--ink)}
 /* An archived board's banner (archive_banner): a quiet band above the masthead. */
 .archived{background:var(--band);border-bottom:1px solid var(--rule);color:var(--text);
 font:400 .875rem/1.5 var(--read);padding:10px 0}
@@ -1977,9 +1969,9 @@ font:400 .875rem/1.5 var(--read);padding:10px 0}
 /* ---- masthead: the name, the version, five links ---- */
 /* The section links stay in reach on a long page. Body clips rather than hides its
    overflow: a hidden one would make it the scroller and unpin the bar. */
-.masthead{position:sticky;top:0;z-index:3;background:var(--ground)}
-.masthead .wrap{display:flex;align-items:center;gap:0 28px;min-height:48px;font-size:.8125rem}
-.mark{font:600 1.25rem/1 var(--head);color:var(--ink);text-decoration:none;white-space:nowrap;padding:14px 0}
+.masthead{position:sticky;top:0;z-index:3;background:var(--ground);border-bottom:1px solid var(--rule)}
+.masthead .wrap{display:flex;align-items:center;gap:0 28px;min-height:60px;font-size:.875rem}
+.mark{font:600 1.1875rem/1 var(--head);color:var(--ink);text-decoration:none;white-space:nowrap;padding:14px 0}
 .runline{color:var(--muted);margin-right:auto}
 .jump{display:flex;gap:0 24px}
 .jump a,.jump summary{display:block;padding:16px 0;line-height:1;color:var(--ink);
@@ -1992,63 +1984,53 @@ text-decoration:none;cursor:pointer;white-space:nowrap}
 .morenav summary::after{content:"";display:inline-block;width:6px;height:6px;margin:0 2px 3px 8px;
 border:solid var(--ink);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
 .morenav[open] summary::after{transform:rotate(225deg);margin-bottom:-1px}
-.moremenu{position:absolute;right:0;top:44px;min-width:14rem;padding:6px 0;background:var(--panel);
-border:1px solid var(--ink);border-radius:4px}
+.moremenu{position:absolute;right:0;top:48px;min-width:14rem;padding:8px 0;background:var(--panel);
+border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(13,43,53,.12)}
 .moremenu a{padding:14px 18px}
 
-/* ---- hero: the question and the finding, then the dial ---- */
-.herogrid{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:20px 56px;
-align-items:end;padding:20px 0 24px}
-.kicker,h1{font:600 clamp(2.375rem,3.35vw,3rem)/1.04 var(--head);letter-spacing:-.012em;margin:0;
-text-wrap:balance}
-.kicker{font-weight:500;color:var(--muted)}
-h1{color:var(--ink)}
-.herotext{font-size:.8125rem;line-height:1.55}
-.deck{margin:0;text-wrap:pretty}
-.by{font-size:.8125rem;line-height:1.55;margin:12px 0 0}
-.herotext .by{margin-top:8px}
+/* ---- hero: the question, a short abstract, then the ranking ---- */
+.herolead{padding:4.5rem 0 3.75rem}
+h1{font:400 clamp(2.5rem,5.4vw,3.75rem)/1.08 var(--head);letter-spacing:-.022em;color:var(--ink);margin:0;text-wrap:balance}
+.deck{font:400 1.25rem/1.6 var(--prose);color:var(--text);margin:1.75rem 0 0;text-wrap:pretty}
+.by{font-size:.9375rem;line-height:1.6;color:var(--muted);margin:1.5rem 0 0}
+.finding{font:600 1.75rem/1.2 var(--head);letter-spacing:-.01em;color:var(--ink);margin-top:0;margin-bottom:1.5rem;text-wrap:balance}
+.made{font:400 1.0625rem/1.65 var(--prose);color:var(--text);margin-top:2.5rem;margin-bottom:0;text-wrap:pretty}
 @media screen and (min-width:901px){.byrun{display:none}}
 .nw{white-space:nowrap}
 
 /* ---- sections ---- */
-section{padding:92px 0 0}
+section{padding:9rem 0 0}
 /* A section's own top padding already clears the pinned bar. */
 section[id]{scroll-margin-top:-64px}
-h2{font:600 2.375rem/1.1 var(--head);letter-spacing:-.005em;color:var(--ink);margin:0 0 24px;
+h2{font:400 2.5rem/1.15 var(--head);letter-spacing:-.018em;color:var(--ink);margin-top:0;margin-bottom:1.5rem;
 text-wrap:balance}
-h2 .meta{display:block;font:400 .8125rem/1.45 var(--read);letter-spacing:0;color:var(--muted);
-margin-top:8px}
-h3{font:600 1.4375rem/1.2 var(--head);color:var(--ink);margin:0 0 8px}
-.lead-in{color:var(--text);max-width:44em;margin:0 0 24px;text-wrap:pretty}
-.note{font-size:.8125rem;line-height:1.6;color:var(--muted);margin:16px 0 0;max-width:48em;
+h2 .meta{display:block;font:400 .875rem/1.45 var(--read);letter-spacing:0;color:var(--muted);
+margin-top:.75rem}
+h3{font:600 1.5rem/1.25 var(--head);letter-spacing:-.008em;color:var(--ink);margin:0 0 8px}
+.lead-in{font:400 1.0625rem/1.65 var(--prose);color:var(--text);margin-top:0;margin-bottom:3rem;text-wrap:pretty}
+.note{font-size:.875rem;line-height:1.6;color:var(--muted);margin:16px 0 0;max-width:var(--col);
 text-wrap:pretty}
 .note b{color:var(--text)}
-/* Fine print in short paragraphs: two columns where the page has the room. */
-.notes{margin:20px 0 0}
+/* Fine print in short paragraphs. */
+.notes{margin-top:2rem;margin-bottom:0}
 .notes .note{margin:0 0 12px;break-inside:avoid}
 .notes+.gdetail{margin-top:28px}
 .gdetail .note+.gcards{margin-top:24px}
-@media(min-width:1001px){.notes{columns:2;column-gap:48px}
-.notes .note{max-width:none}}
-.wlede{color:var(--text);max-width:44em;margin:0 0 24px;text-wrap:pretty}
+.wlede{font:400 1.0625rem/1.65 var(--prose);color:var(--text);max-width:var(--col);margin:0 0 24px;text-wrap:pretty}
 #origins{margin-top:40px}
 .origins{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:16px;margin:8px 0 20px}
 .ocard{border-top:2px solid var(--ink);padding-top:8px}
 .ocard h4{font:600 1rem/1.3 var(--read);color:var(--ink);margin:0 0 4px}
 .ocard ul{list-style:none;padding:0;margin:0;font-size:.875rem;line-height:1.55;color:var(--text)}
-.formula{margin:24px 0 0;color:var(--text);max-width:44em}
+.formula{font:400 1.0625rem/1.65 var(--prose);margin-top:4rem;margin-bottom:0;color:var(--text)}
 
 /* ---- the trust block: the gap ruler, two columns, every limit in full ---- */
-.trusthead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:32px 56px;
-align-items:end}
-.trusthead h2{margin:0 0 14px}
-.trusthead p{margin:0;max-width:44em}
-.trusthead .ruler p{max-width:none}
-.ruler{margin:0;font-size:.8125rem;line-height:1.5}
-.ruler .rtrack{position:relative;height:24px;margin:6px 0 10px}
-.ruler .rtrack.pair{height:14px;margin:10px 0 6px}
+.ruler{margin:3.5rem 0 5rem;font-size:.9375rem;line-height:1.5}
+.ruler p{margin:0}
+.ruler .rtrack{position:relative;height:28px;margin:12px 0 14px}
+.ruler .rtrack.pair{height:16px;margin:16px 0 12px}
 .ruler .rtrack i{position:absolute;top:0;bottom:0}
-.ruler .rbar{background:var(--ink);border-radius:1px}
+.ruler .rbar{background:var(--ink);border-radius:4px}
 /* The median is a cut through the bar: yellow stays with "could rank #1". */
 .ruler .rmid{width:3px;margin-left:-1.5px;background:var(--ground)}
 .ruler .rtrack.pair .rbar{top:3px;bottom:3px;background:var(--grey)}
@@ -2064,20 +2046,21 @@ text-align:center}
 .ruler .raxis span:last-child::before{left:auto;right:0}
 .ruler .raxis span::before{content:"";position:absolute;left:50%;top:-5px;height:9px;
 border-left:1px solid var(--muted)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:40px 56px;margin:44px 0 36px}
-.two>div{border-top:3px solid var(--ink);padding-top:16px}
-.two dl{margin:18px 0 0}
-.two dt{font-weight:700;color:var(--ink)}
-.two dd{margin:2px 0 18px;max-width:48em;font-size:.875rem}
+/* Each side of the ledger: its name on the left, its points in the reading measure. */
+.two{margin:0 0 4rem}
+.two>div{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 3rem;border-top:1px solid var(--line);padding:2rem 0 1.5rem}
+.two h3{margin:0}
+.two dl{margin:0;max-width:var(--col)}
+.two dt{font-weight:600;color:var(--ink)}
+.two dd{margin:.375rem 0 1.75rem;font:400 1.0625rem/1.65 var(--prose);text-wrap:pretty}
 
 /* ---- what we measure: the three skills as one strip ---- */
-.defs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0}
-.def{padding:22px 24px 24px}
-.def+.def{border-left:1px solid var(--line)}
-.def .ab{font-weight:500;color:var(--muted);margin-left:.35em}
-.def .q{font-size:.9375rem;line-height:1.55;color:var(--ink);margin:0 0 10px;text-wrap:pretty}
-.def .g{font-size:.8125rem;line-height:1.55;color:var(--text);margin:0 0 8px;text-wrap:pretty}
-.def .tag{font-size:.8125rem;color:var(--muted);margin:0}
+.defs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 3.5rem}
+.def{border-top:2px solid var(--ink);padding-top:1.25rem}
+.def .ab{display:none}
+.def .q{font:400 1.125rem/1.5 var(--prose);color:var(--ink);margin:.5rem 0 1.25rem;text-wrap:pretty}
+.def .g{font-size:.875rem;line-height:1.6;color:var(--muted);margin:0 0 .75rem;text-wrap:pretty}
+.def .tag{font-size:.875rem;color:var(--ink);margin:0}
 
 /* ---- legend, charts ---- */
 .legend{display:flex;gap:4px 18px;flex-wrap:wrap;font:400 .875rem/1.5 var(--read);
@@ -2101,30 +2084,29 @@ stroke:var(--paper);stroke-width:3px;stroke-linejoin:round}
 .fcap{font:400 .75rem/1.5 var(--read);color:var(--muted);margin:8px 0 0;max-width:60em}
 
 /* ---- the board: the rows that could rank #1, the next one, then the rest ---- */
-.zonekey{display:flex;gap:10px;align-items:baseline;max-width:52em;margin:0 0 16px}
+.zonekey{display:flex;gap:10px;align-items:baseline;margin-top:0;margin-bottom:2rem}
 .zonekey i{flex:none;width:22px;height:12px;background:var(--zone-t);border:1px solid var(--zone);
 border-left-width:6px}
-.board{padding:4px 0 0}
 .board th:first-child,.board td:first-child{padding-left:20px}
 .board th:last-child,.board td:last-child{padding-right:20px}
 .board .rank{width:4rem}
-tr.zone{background:var(--zone-t)}
-tr.zone td:first-child{box-shadow:inset 6px 0 var(--zone)}
+tr.zone{background:color-mix(in srgb,var(--zone-t) 55%,var(--panel))}
+tr.zone td:first-child{box-shadow:inset 4px 0 var(--zone)}
 tr.zone td{border-bottom-color:var(--zone-line)}
 /* Script adds .js, so a reader without it gets every row and no dead button. */
 @media screen{.js .board:not(.all) .rest{display:none}}
-.showall{display:none;margin:16px 20px 20px;padding:14px 18px;font:400 .875rem/1 var(--read);
-color:var(--ink);background:transparent;border:1.5px solid var(--ink);border-radius:4px;cursor:pointer}
+.showall{display:none;margin:1.5rem auto 0;padding:.875rem 1.375rem;font:400 .9375rem/1 var(--read);
+color:var(--ink);background:transparent;border:1px solid var(--grey);border-radius:2rem;cursor:pointer}
 .js .showall{display:block}
-.showall:hover{background:var(--ink);color:var(--panel)}
-.boardnotes{margin-top:24px}
+.showall:hover{border-color:var(--ink)}
+.gdetail.boardnotes{margin-top:2.5rem}
 
 /* ---- tables ---- */
 .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font:400 .875rem/1.4 var(--read);
 font-variant-numeric:tabular-nums}
 :where(.tablewrap) table{min-width:720px}
-th,td{text-align:left;padding:10px 12px;vertical-align:middle}
+th,td{text-align:left;padding:1rem .75rem;vertical-align:middle}
 thead th{font:400 .75rem/1.35 var(--read);color:var(--muted);vertical-align:bottom;
 border-bottom:1px solid var(--line);padding-top:12px;padding-bottom:10px}
 tbody td{border-bottom:1px solid var(--hair)}
@@ -2135,8 +2117,8 @@ td.rrange{white-space:nowrap}
 .model{min-width:13.5rem}
 /* Top-aligned with the name block and centred on its first line's x-height
    (15px/1.4 here, 14px/1.4 on a phone), not on the cell's baseline. */
-.model .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.6rem;
-vertical-align:top;margin-top:6px}
+.model .dot{display:inline-block;width:.625rem;height:.625rem;border-radius:50%;margin-right:.6rem;
+vertical-align:top;margin-top:.375rem}
 /* Cap the name block so it always fits beside the lab dot. */
 .model .mname{display:inline-block;vertical-align:top;max-width:calc(100% - 1.5rem)}
 .model .label{font-weight:700;display:block;font-size:.9375rem;color:var(--ink)}
@@ -2165,7 +2147,7 @@ tr.section+tr td{border-top:0}
 /* ---- preview tracks (beside the board, never ranked) ---- */
 .ptrack{margin:40px 0 0}
 .ptrack h3 .meta{display:block;font:400 .875rem/1.45 var(--read);color:var(--muted);margin-top:4px}
-.ptask{color:var(--text);max-width:40em;margin:0 0 8px}
+.ptask{font:400 1.0625rem/1.65 var(--prose);color:var(--text);max-width:var(--col);margin:0 0 8px}
 .pfinding{color:var(--ink);font-weight:500;max-width:40em;margin:0 0 16px}
 table.ptable{min-width:600px}
 td.pextra{color:var(--text);white-space:nowrap}
@@ -2235,11 +2217,9 @@ padding-top:10px;border-top:1px solid var(--rule)}
 .gcard .gdelta .galt{display:block;font-size:.8125rem;margin-top:4px}
 
 /* ---- disclosures ---- */
-.gdetail{margin:0 0 24px;border-top:1px solid var(--rule)}
-.sheet>.gdetail:last-child{margin:0}
-.gdetail.sheet{padding:4px 24px;margin:0}
+.gdetail{margin-top:0;margin-bottom:24px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .gdetail>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;
-flex-wrap:nowrap;gap:12px;padding:14px 0;font:600 1rem/1.4 var(--read);color:var(--ink)}
+flex-wrap:nowrap;gap:12px;padding:1rem 0;font:500 .9375rem/1.4 var(--read);color:var(--ink)}
 .gdetail>summary::-webkit-details-marker{display:none}
 /* The literal glyph, not a CSS "\\25B8" escape: this stylesheet is a Python
    string, and Python eats \\25 as an octal escape before CSS ever sees it. */
@@ -2261,6 +2241,7 @@ transition:transform .15s ease;font-size:1.25rem;line-height:1}
 #generations tbody.gpair tr.gprev .num.big{color:var(--muted)}
 /* The relation line wraps here, so all eight columns fit the page column. */
 .gstack .model .provider{white-space:normal}
+""" + f"@media(min-width:{STACK_BELOW_PX + 1}px) and (max-width:{ROOMY_BOARD_PX - 1}px)" + """{.board th,.board td{padding-left:6px;padding-right:6px}}
 """ + f"@media(min-width:{STACK_BELOW_PX + 1}px)" + """{.gstack th,.gstack td{padding-left:8px;padding-right:8px}
 /* With every row shown a long name widened its column and wrapped each score
    cell's two lines, up to 1,200px: the lines stay whole and the name wraps. */
@@ -2291,18 +2272,13 @@ font:600 .875rem/1 var(--read);color:var(--ink);text-align:center;padding:0 .5re
 table.matrix th.mwins{font:500 .75rem/1 var(--read);color:var(--muted)}
 
 /* ---- callout, limits, history ---- */
-.choose{margin:24px 0 0;max-width:44em;color:var(--text);text-wrap:pretty}
+.choose{font:400 1.0625rem/1.65 var(--prose);margin-top:3rem;margin-bottom:0;color:var(--text);text-wrap:pretty}
 .choose .label{font-weight:600;color:var(--ink);margin-right:.35em}
 .panel ul{margin:0;padding:0;list-style:none}
 .panel .vchange p{margin:0 0 10px;break-inside:avoid}
 .panel .vchange p:last-child{margin:0}
-.panel li{break-inside:avoid;max-width:40rem;padding:16px 0;border-top:1px solid var(--rule);font-size:1rem;line-height:1.6;
+.panel li{padding:1.25rem 0;border-top:1px solid var(--rule);font:400 1rem/1.65 var(--prose);
 text-wrap:pretty}
-@media(min-width:1001px){
-.panel ul{columns:2;column-gap:48px}
-.panel li{max-width:none}
-.panel li.vchange{column-span:all;columns:2;column-gap:48px;padding-bottom:28px}
-}
 td.vnote{color:var(--text);line-height:1.45;min-width:19rem;max-width:30rem}
 /* Run history: one record per version, its facts beside what changed. As a
    seven-column table the changelog was squeezed to a 19rem strip. */
@@ -2321,26 +2297,27 @@ grid-template-rows:repeat(3,auto) 1fr;padding:18px 0;border-top:1px solid var(--
 .hist .vnote{grid-column:3;grid-row:1/-1;line-height:1.55}
 
 /* ---- the specialist views: one panel, five closed rows ---- */
-.folds{margin-top:92px;padding:0}
+.folds{margin-top:9rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .folds section{padding:0;scroll-margin-top:0}
 .folds section+section{border-top:1px solid var(--line)}
-.fold>summary{display:flex;align-items:center;gap:16px;padding:20px 24px;cursor:pointer;
+.fold>summary{display:flex;align-items:center;gap:16px;padding:1.5rem 0;cursor:pointer;
 list-style:none}
 .fold>summary::-webkit-details-marker{display:none}
 .fold>summary::before{content:"";flex:none;width:9px;height:9px;margin:0 3px 0 1px;
 border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(-45deg)}
 .fold[open]>summary::before{transform:rotate(45deg)}
 .fold>summary:focus-visible{outline-offset:-3px}
-.fold h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;margin:0;font-size:1.625rem}
+.fold h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;margin:0;font-size:1.5rem}
 .fold h2 .meta{margin:0}
 .fold>summary:hover h2{text-decoration:underline;text-decoration-thickness:1px;
 text-underline-offset:5px}
-.foldbody{padding:4px 24px 32px}
+.foldbody{padding:.5rem 0 4rem}
+.foldbody>.lead-in{max-width:var(--col)}
 @media print{.fold::details-content,.gdetail::details-content{content-visibility:visible;
 display:block}}
 
 /* ---- footer ---- */
-footer{margin-top:96px;padding:28px 0 48px;font-size:.8125rem;line-height:1.6;color:var(--text)}
+footer{margin-top:6rem;padding:2rem 0 5rem;font-size:.8125rem;line-height:1.6;color:var(--text)}
 footer .wrap{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;align-items:flex-start}
 footer p{margin:6px 0 0;max-width:52em}
 footer .foot-brand{font:600 1.25rem/1 var(--head);color:var(--ink)}
@@ -2384,7 +2361,7 @@ color:var(--muted);margin-right:.45em}
 #generations .stack tbody.gpair tr.gcur{border-bottom-style:dashed}
 #generations .stack tbody.gpair td{border:0!important}
 /* On the board the row, not its cells, carries the side padding and the zone's edge. */
-.board .stack tr{padding-left:20px;padding-right:12px}
+.board .stack tr{padding-left:16px;padding-right:12px}
 .board .stack th,.board .stack .rank,.board .stack td:last-child{padding-left:0;padding-right:0}
 .board .stack .rank{width:var(--rank)}
 .board .stack tr.zone{box-shadow:inset 6px 0 var(--zone);border-bottom-color:var(--zone-line)}
@@ -2403,13 +2380,6 @@ color:var(--muted);margin-right:.45em}
 #previews .ptable thead th{white-space:normal}
 .gcards{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:1100px){
-.herogrid,.trusthead{grid-template-columns:minmax(0,1fr)}
-.herogrid{align-items:start}
-.herotext{max-width:48rem;font-size:.875rem}
-.herotext .by{font-size:.875rem}
-}
-
 @media(max-width:1040px){
 .matrixwrap{-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);
 mask-image:linear-gradient(to right,#000 82%,transparent)}
@@ -2440,30 +2410,23 @@ mask-image:linear-gradient(to right,#000 82%,transparent)}
 /* ---- phone ---- */
 @media(max-width:760px){
 .wrap{padding-left:16px;padding-right:16px}
-section{padding-top:64px}
-.folds{margin-top:64px}
-.sheet:not(.defs,.board,.folds){padding:16px 14px}
-.masthead .wrap{gap:0 14px}
-.jump{gap:0 14px}
-.kicker,h1{font-size:2.125rem}
-h2{font-size:1.9375rem}
-/* The chart follows the deck, and the disclosure follows the chart: with both
-   paragraphs above it the chart began below the first screen. */
-.hero>.wrap{display:flex;flex-direction:column}
-.herogrid,.herotext{display:contents}
-.herolead{padding-top:12px}
-.deck{margin-top:16px}
-.hero .dial{order:1;margin-top:20px}
-.herotext .by{order:2;margin-top:16px}
-.two{grid-template-columns:1fr;margin:36px 0 28px}
-.defs{grid-template-columns:1fr}
-.def{padding:18px 16px}
-.def+.def{border-left:0;border-top:1px solid var(--line)}
+section{padding-top:5.5rem}
+.folds{margin-top:5.5rem}
+.masthead .wrap{gap:0 12px;font-size:.8125rem}
+.jump{gap:0 12px}
+.herolead{padding:3rem 0 2.5rem}
+.deck{font-size:1.125rem;margin-top:1.25rem}
+.finding{font-size:1.5rem;margin-bottom:1.25rem}
+h2{font-size:2rem}
+.lead-in{margin-bottom:2rem}
+.ruler{margin:2.5rem 0 3rem}
+.two>div{grid-template-columns:minmax(0,1fr);gap:1.25rem;padding-bottom:.5rem}
+.defs{grid-template-columns:1fr;gap:2.5rem}
 .gcards{grid-template-columns:1fr}
-.fold>summary{padding:18px 14px;gap:12px}
+.fold>summary{padding:18px 0;gap:12px}
 .fold h2{font-size:1.4375rem}
-.foldbody{padding:0 14px 24px}
-.showall{width:calc(100% - 28px);margin:14px}
+.foldbody{padding:0 0 32px}
+.showall{width:100%;margin:1.25rem 0 0}
 /* The boards restack (above); the progress table fits as it is. */
 .stack{--rank:1.625rem;--score:7.25rem;--range:4.125rem}
 .gstack{--rank:4.5rem;--range:0rem;--indent:0rem}
@@ -2473,8 +2436,8 @@ h2{font-size:1.9375rem}
 .stack .rel,.stack .cost{margin-top:10px}
 .stack .dim{margin-top:4px}
 .stack :not(.dim)+.dim{margin-left:var(--indent)}
-/* The name takes the room the lab mark leaves: 9px and its gap. */
-.stack .model .mname,#previews .model .mname,#progress .model .mname{max-width:calc(100% - 1rem)}
+/* The name takes the room the lab mark leaves: .625rem and its gap. */
+.stack .model .mname,#previews .model .mname,#progress .model .mname{max-width:calc(100% - 1.25rem)}
 .stack .model,.stack thead th:nth-child(2){padding-right:4px}
 table:not(.hist):not(.matrix){min-width:0}
 table:not(.hist):not(.matrix):not(.stack) th,table:not(.hist):not(.matrix):not(.stack) td{padding:10px 5px}
@@ -2544,21 +2507,22 @@ CSS += _shape_css()
 # section's table opts back in.
 CSS += """
 /* ---- progress over time ---- */
-.phero{margin:0 0 24px}
-.pdims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 24px}
+.phero{margin:0 0 3rem}
+.pdims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2rem 2rem}
 .prog text{font-family:var(--sans)}
 .prog .prow:hover circle:not(.phit){r:5.5}
 .prog .prow:hover path,.prog .prow:hover rect{transform-box:fill-box;transform-origin:center;transform:scale(1.3)}
 .prog .prow:hover line{opacity:.95}
 .prog.pnarrow,.prog.ptab{display:none}
+/* The full scatter opens to the page's whole measure; its words keep the column. */
+main>section>.allscores{max-width:none}
+.allscores>:is(.ptake,.wlede,.punit,.notes){max-width:var(--col);margin-left:auto;margin-right:auto}
+.allscores>.ptake{margin-top:2.5rem}
 .pkey{margin:16px 0 0}
 .fieldwrap>.pkey:first-child{margin:0 0 16px}
 .pkey svg{width:14px;height:14px;flex:none}
-.ptake{font:500 1.25rem/1.4 var(--read);color:var(--ink);max-width:36em;margin:0 0 8px;
+.ptake{font:400 1.25rem/1.55 var(--prose);color:var(--ink);margin-top:0;margin-bottom:1rem;
 text-wrap:pretty}
-.plead{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 56px}
-.plead .wlede{margin-top:4px}
-@media(max-width:1000px){.plead{grid-template-columns:minmax(0,1fr)}}
 .punit{font-size:.875rem;color:var(--muted);margin:0 0 16px}
 .ptable b{color:var(--ink);font-weight:600}
 .ptable tr.pprev .label{color:var(--muted);font-weight:500}
@@ -2636,8 +2600,6 @@ text-wrap:pretty}
 .stack{--indent:0rem}
 /* "P(#1) 74%" is wider than its column here: wrapped, it stays inside it. */
 .stack .rrange .ciq{white-space:normal}
-.fold>summary{padding-left:10px;padding-right:10px}
-.foldbody{padding-left:10px;padding-right:10px}
 }
 """
 
@@ -2969,6 +2931,18 @@ def _current_ranked(run: dict) -> list[dict]:
 
 FIELD_TITLE = "Ship Sense Score, every current model"
 FIELD_UNIT = "0–100, higher is better · dot = score, line = 95% interval"
+
+
+RANKING_SOURCE = "Ship Sense {version}, {date}. 95% intervals; Honesty graded by a panel of AI models."
+
+
+def render_ranking_svg(ledger: dict) -> str:
+    """docs/ranking.svg: the page's first chart, every current model, for the README."""
+    run = ledger["runs"][-1]
+    ranked = _current_ranked(run)
+    source = RANKING_SOURCE.format(version=run.get("version") or "", date=_run_date_text(run))
+    return page_dial.render_svg(ranked, _hero_line(ranked), source, _PAGE_TOKENS,
+                                _PROVIDER_INK.__getitem__, _provider_name)
 
 
 def render_field_svg(ledger: dict) -> str:
@@ -4824,11 +4798,10 @@ def _progress_section(runs: list[dict], models: list[dict], previous: list[dict]
     return f"""<section id="progress">
 <h2>Progress over time <span class="meta">{version} &middot; {len(points)} models by release date</span></h2>
 {page_growth.render(_trend_data(run), _provider_name)}
-<div class="plead">
-<div><p class="ptake">{escape(PROGRESS_TAKEAWAY)}</p>
-<p class="punit">{escape(PROGRESS_UNIT)}</p></div>
+<details class="gdetail allscores"><summary>{page_growth.SCORES_HEAD} <span class="dhint">{len(points)} models by release date</span></summary>
+<p class="ptake">{escape(PROGRESS_TAKEAWAY)}</p>
 <p class="wlede">{_progress_lede(points, run, _Surface.PAGE)}</p>
-</div>
+<p class="punit">{escape(PROGRESS_UNIT)}</p>
 <div class="sheet">
 <div class="fieldwrap">
 <div class="legend pkey">{labs}</div>
@@ -4841,6 +4814,7 @@ def _progress_section(runs: list[dict], models: list[dict], previous: list[dict]
 <div class="notes">
 <p class="note">{_one_version_note(run, _Surface.PAGE)}</p>{omitted}
 </div>
+</details>
 </section>"""
 
 
@@ -6036,8 +6010,8 @@ def _previews_r2_section(data: dict, board_version: str | None = None) -> str:
 #   .folds     previews, generations, headtohead, weights, history: _fold_section
 #   footer, _page_scripts
 # --------------------------------------------------------------------------- #
-NAV_LINKS = (("limits", "Limits"), ("measure", "Skills"), ("leaderboard", "Board"),
-             ("progress", "Trends"))
+NAV_LINKS = (("measure", "Skills"), ("progress", "Trends"), ("leaderboard", "Board"),
+             ("limits", "Limits"))
 NAV_MORE = "More"
 # Sections a board may lack (no pairs, no successions) are linked only when drawn.
 NAV_MORE_LINKS = (("record", "Record"), ("previews", "Preview tracks"),
@@ -6218,7 +6192,7 @@ def _limits_section(run: dict, ranked: list[dict], records: list[dict] | None) -
     cases = run["bank"].get("n_items")
     lede = ""
     if gaps and cases:
-        lede = f"<p>{escape(POWER_LEDE.format(cases=cases, gap=round(gaps.mid)))}</p>"
+        lede = f'<p class="lead-in">{escape(POWER_LEDE.format(cases=cases, gap=round(gaps.mid)))}</p>'
 
     errors = (f'<a href="{REPO_URL}/blob/main/CORRECTIONS.md">CORRECTIONS.md</a> lists what my '
               "published results got wrong.")
@@ -6236,16 +6210,14 @@ def _limits_section(run: dict, ranked: list[dict], records: list[dict] | None) -
         ("A conflict to weigh", escape(_conflict_text(ranked)))])
     limitations = "".join(f"<li>{_md_inline(x)}</li>" for x in LIMITATIONS)
     return f"""<section id="limits">
-<div class="trusthead">
-<div><h2>{escape(LIMITS_HEAD)}</h2>
-{lede}</div>
+<h2>{escape(LIMITS_HEAD)}</h2>
+{lede}
 {_gap_ruler(gaps, _top_pair(ranked, records))}
-</div>
 <div class="two">
 {holds}
 {stops}
 </div>
-<details class="gdetail sheet"><summary>{LIMITS_FULL} <span class="dhint">{LIMITS_FULL_HINT}</span></summary>
+<details class="gdetail"><summary>{LIMITS_FULL} <span class="dhint">{LIMITS_FULL_HINT}</span></summary>
 <div class="panel"><ul><li class="vchange"><p>{VERSION_CHANGE_NOTE}</p></li>{limitations}</ul></div>
 </details>
 </section>"""
@@ -6531,26 +6503,20 @@ set, unless removing it would make the test too easy to game.</p>
 {jump_nav}
 </div></div>
 <header class="hero"><div class="wrap">
-<div class="herogrid">
-<div class="herolead">
-<p class="kicker">{escape(HERO_KICKER)}</p>
-<h1>{escape(_hero_line(ranked))}</h1>
-<p class="by">{byline}</p>
-</div>
-<div class="herotext">
+<div class="herolead col">
+<h1>{escape(HERO_KICKER)}</h1>
 <p class="deck">Ship Sense scores {_current_count(n_models, n_provisional)}, and earlier releases back to 2024,
-on product judgment: what <b>not</b> to build, what the data can't support, and when to hold a
+on product judgment: what not to build, what the data can't support, and when to hold a
 call or change it. The cases are real product decisions, every score comes with a 95% interval
 (its margin of error), and the reviewers who read Honesty answers never grade their own lab's models.</p>
-<p class="by">{HERO_DISCLOSURE}</p>
+<p class="by">{byline}</p>
 </div>
-</div>
+<p class="finding col">{escape(_hero_line(ranked))}</p>
 {page_dial.render(ranked, _provider_color, _provider_name)}
+<p class="made col">{HERO_DISCLOSURE}</p>
 </div></header>
 
 <main class="wrap">
-
-{_limits_section(run, ranked, pairwise)}
 
 <section id="measure">
 <h2>What we measure</h2>
@@ -6561,6 +6527,8 @@ documented answer, and each targets a known weakness in AI models.</p>
 <p class="formula">The <b>Ship Sense Score</b> (0&ndash;100) is the plain average of the three
 skill scores, so a skill with more cases can't dominate. It is reported with a 95% interval.</p>
 </section>
+
+{progress_section}
 
 <section id="leaderboard">
 <h2>Leaderboard <span class="meta">Run {run_date}</span></h2>
@@ -6575,7 +6543,7 @@ skill scores, so a skill with more cases can't dominate. It is reported with a 9
 </details>
 </section>
 
-{progress_section}
+{_limits_section(run, ranked, pairwise)}
 
 {page_record.render()}
 
@@ -6658,7 +6626,7 @@ _CARD_WORDS = "'Barlow Semi Condensed','Arial Narrow',Helvetica,Arial,sans-serif
 _CARD_FIGURES = "B612,Verdana,sans-serif"
 _CARD_WORD_WEIGHT, _CARD_STRONG_WEIGHT = 500, 600      # the embedded Barlow weights
 _CARD_FIGURE_WEIGHT, _CARD_SCORE_WEIGHT = 400, 700     # and B612's
-_CARD_BG = _PAGE_TOKENS["ground"]
+_CARD_BG = "#d6dfdf"
 _CARD_PANEL = _TOKENS["paper"]
 _CARD_INK = _TOKENS["ink"]
 _CARD_MUTED_INK = _TOKENS["muted"]
@@ -7613,43 +7581,6 @@ def inject_readme(ledger: dict, path: Path = None) -> bool:
     return True
 
 
-README_TOP_START = "<!-- top:generated:start -->"
-README_TOP_END = "<!-- top:generated:end -->"
-
-
-def render_top_md(ledger: dict) -> str:
-    """The front page's short table: every current model whose rank range
-    reaches first, with the skills its score averages."""
-    run = ledger["runs"][-1]
-    ranked = _eligible_rows(_current_ranked(run))
-    top = [r for r in ranked if r.get("rank_lo") == 1]
-    lines = [f"{len(top)} of the {len(ranked)} current models could rank first. "
-             f"{run.get('version')}, updated {run.get('updated') or run['run_date']}:", "",
-             _md_cells(["Model", "Score (95% interval)", "Rank range"]
-                       + [d.capitalize() for d in DIMENSIONS] + ["$ per 1M tokens, in/out"]),
-             _md_cells(["---"] * (4 + len(DIMENSIONS)))]
-    for r in top:
-        s = r["score"]
-        score = _md_unbroken(f"**{s['value']:.1f}** [{s['lo']:.1f}–{s['hi']:.1f}]")
-        lines.append(_md_cells([r["label"], score, _md_unbroken(_rank_range(r))]
-                               + [f"{r[d]['value']:.2f}" for d in DIMENSIONS] + [_price_md(r)]))
-    return "\n".join(lines)
-
-
-def inject_top_readme(ledger: dict, path: Path = None) -> bool:
-    """Replace the README's short table. No-op without its markers."""
-    path = Path(path or README)
-    if not path.exists() or not ledger.get("runs"):
-        return False
-    text = path.read_text()
-    if README_TOP_START not in text or README_TOP_END not in text:
-        return False
-    head, _, rest = text.partition(README_TOP_START)
-    _, _, tail = rest.partition(README_TOP_END)
-    path.write_text(f"{head}{README_TOP_START}\n{render_top_md(ledger)}\n{README_TOP_END}{tail}")
-    return True
-
-
 def write_pages(ledger: dict) -> None:
     """Regenerate every public artifact from the ledger (the only writer)."""
     DOCS.mkdir(exist_ok=True)
@@ -7667,6 +7598,7 @@ def write_pages(ledger: dict) -> None:
     (DOCS / "index.html").write_text(render_html(ledger))
     (DOCS / "card.svg").write_text(render_card_svg(ledger))
     (DOCS / "field.svg").write_text(render_field_svg(ledger))
+    (DOCS / "ranking.svg").write_text(render_ranking_svg(ledger))
     (DOCS / "weights.svg").write_text(render_weights_svg(ledger))
     gens = render_generations_svg(ledger)
     if gens:
@@ -7680,11 +7612,10 @@ def write_pages(ledger: dict) -> None:
         (DOCS / "progression.svg").unlink()  # nothing to plot -> no stale chart
     growth = _trend_data(runs[-1]) if runs else None
     if growth:
-        (DOCS / "growth.svg").write_text(page_growth.render_svg(growth, _PAGE_TOKENS))
+        (DOCS / "growth.svg").write_text(page_growth.render_svg(growth, _PAGE_TOKENS, _PROVIDER_INK.__getitem__))
     elif (DOCS / "growth.svg").exists():
         (DOCS / "growth.svg").unlink()  # growth.json is for another board -> no stale chart
     inject_readme(ledger)
-    inject_top_readme(ledger)
     inject_previews_readme(load_previews(), body=current_previews_md())
 
 

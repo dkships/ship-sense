@@ -8,7 +8,7 @@ import pytest
 
 from src import leaderboard as lb
 
-SECTION_IDS = ("limits", "measure", "leaderboard", "progress", "record", "previews",
+SECTION_IDS = ("measure", "progress", "leaderboard", "limits", "record", "previews",
                "generations", "headtohead", "weights", "history")
 FOLDED_IDS = ("previews", "generations", "headtohead", "weights", "history")
 
@@ -59,8 +59,8 @@ def test_each_part_is_on_the_page_once(page):
     measure = _section(page, "measure")
     assert (measure.index("Targets sycophancy") < measure.index("A Restraint example")
             < measure.index("The <b>Ship Sense Score</b>"))
-    assert (page.index('<section id="leaderboard">') < page.index('<section id="progress">')
-            < page.index('<section id="record"'))
+    assert hero.index(lb.HERO_KICKER) < hero.index("could rank") < hero.index('<figure class="dial"')
+    assert hero.index('<figure class="dial"') < hero.index(lb.HERO_DISCLOSURE)
     assert page.count('<div class="grow" id="growth">') == 1
 
 
@@ -223,26 +223,36 @@ def test_rows_are_hidden_only_when_the_script_can_show_them():
 
 # --- Fonts -------------------------------------------------------------------
 
-def test_the_card_shares_the_pages_faces_and_the_charts_keep_theirs():
+def test_the_page_the_card_and_the_charts_each_name_their_faces():
+    """Reading text is the serif; charts, tables and labels share one sans."""
     own = {f.file for f in lb._PAGE_FACES}
-    assert own and lb._CARD_FACES == lb._PAGE_FACES
+    assert own and not own & {f.file for f in lb._CARD_FACES}
+    assert lb._READ == lb._SANS and lb._PROSE.startswith('"Source Serif 4"')
     assert {f.family for f in lb._CHART_FACES} == {"Public Sans"}
     assert not own & {f.file for f in lb._CHART_FACES}
     for name in own:
         assert (lb.DOCS / "fonts" / name).read_bytes()[:4] == b"wOF2", name
 
 
-def test_parentheses_have_a_face_of_their_own():
-    """B612's parentheses read as square brackets, which on this page mean an
-    interval. A local face draws those two characters, first in the stack."""
-    faces = [f for f in re.findall(r"@font-face\{([^}]*)\}", lb.CSS)
-             if f"font-family:{lb._PARENS_FAMILY};" in f]
-    assert {re.search(r"font-weight:(\d+)", f)[1] for f in faces} == {"400", "700"}
-    for face in faces:
-        assert "unicode-range:U+28-29" in face
-        assert 'local("Verdana' in face and "url(" not in face
-    assert lb._READ.startswith(f'{lb._PARENS_FAMILY},"B612"')
-    assert f"--read:{lb._READ}" in lb.CSS.replace(": ", ":")
+def test_reading_text_is_never_small():
+    """The page set its text at 13 to 15px until December 22, 2026."""
+    css = lb.CSS.replace("\n", "")
+    assert "@media(min-width:761px){html{font-size:112.5%}}" in css
+    for part in (r"\.deck", r"\.lead-in", r"\.made", r"\.two dd"):
+        size = re.search(part + r"\{[^}]*font:400 ([\d.]+)rem/", css)
+        assert float(size[1]) >= 1.0625, part
+    assert "--col:42rem" in css
+
+
+def test_the_readme_ranking_chart_draws_every_current_model(board, ledger):
+    svg = lb.render_ranking_svg(ledger)
+    assert svg == (lb.DOCS / "ranking.svg").read_text()
+    text = unescape(re.sub(r"<[^>]+>", " ", svg))
+    rows, _ = board
+    for r in rows:
+        value, lo, hi = (f'{r["score"][k]:.1f}' for k in ("value", "lo", "hi"))
+        assert r["label"] in text and f"{lo}\u2013{hi}" in text and value in text
+    assert svg.count("<circle") == len(rows)
 
 
 def test_charts_keep_the_standalone_inks():
@@ -401,7 +411,7 @@ def test_the_head_declares_both_schemes(page):
 def test_standalone_files_carry_no_page_variable():
     """The share card and the README charts are read without the page's
     stylesheet, in one scheme."""
-    for name in ("card.svg", "field.svg", "generations.svg", "progression.svg", "weights.svg"):
+    for name in ("card.svg", "field.svg", "growth.svg", "ranking.svg", "generations.svg", "progression.svg", "weights.svg"):
         assert "var(--" not in (lb.DOCS / name).read_text(), name
 
 
@@ -436,10 +446,8 @@ def test_the_version_line_shows_once_at_every_width(page):
 def test_a_phone_shows_the_chart_before_the_disclosure():
     """On a phone both hero paragraphs sat above the chart, which started
     below the first screen. The chart now follows the deck."""
-    phone = _media_blocks(lb.CSS, "(max-width:760px)")
-    assert ".herogrid,.herotext{display:contents}" in phone
-    assert ".hero .dial{order:1" in phone
-    assert ".herotext .by{order:2" in phone
+    html = lb.render_html(lb.load_ledger(lb.LEDGER))
+    assert html.index('<p class="deck">') < html.index('<figure class="dial"') < html.index('<p class="made col">')
 
 
 def test_a_landscape_tablet_gets_the_board_as_a_table():

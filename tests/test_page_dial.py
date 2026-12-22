@@ -1,4 +1,4 @@
-"""The hero dial: rank ranges beside score intervals, drawn from the rows alone.
+"""The hero dial: score intervals with rank ranges beside them, drawn from the rows alone.
 
 Guards which rows sit in the yellow band, that every value is real text with
 its interval, the generated notes, the scales and the page's colour tokens.
@@ -12,8 +12,8 @@ from src import leaderboard as lb
 from src import page_dial as pd
 
 COLOR = "#123456"
-TOKENS = {"ground", "panel", "ink", "ink2", "zone", "zone-t", "on-zone", "grey", "head", "read"}
-OWN_VARS = {"c", "n", "m", "x", "line", "pad"}
+TOKENS = {"panel", "ink", "ink2", "zone", "zone-t", "grey", "read", "col"}
+OWN_VARS = {"c", "m", "line", "wash"}
 PAIRED = "Rank ranges come from paired tests on the same cases"
 
 
@@ -105,12 +105,17 @@ def test_split_band_keeps_score_order():
     assert html.count("named first") == 1
 
 
-def test_note_moves_below_long_bars():
-    rows = _lineup(20, 5)
-    assert "dial-beside" not in _render(rows)
-    for r in rows[:5]:
-        r["rank_hi"] = 8
-    assert "dial-beside" in _render(rows)
+def test_every_width_prints_the_lab_and_the_interval():
+    """A bar alone does not give the interval's figures, nor a colour the lab."""
+    hidden = re.findall(r"([^{}]*)\{display:none\}", pd.CSS)
+    assert not [h for h in hidden if "dial-val" in h or "dial-iv" in h or "dial-name" in h]
+
+
+def test_the_range_is_printed_beside_each_score(board):
+    html = pd.render(board, lb._provider_color, lb._provider_name)
+    cells = re.findall(r'<span class="dial-rank" aria-hidden="true">([^<]*)</span>', html)
+    assert cells == [str(r["rank_lo"]) if r["rank_lo"] == r["rank_hi"] else f'{r["rank_lo"]}\u2013{r["rank_hi"]}'
+                     for r in board]
 
 
 # --- the overlap sentence -------------------------------------------------
@@ -150,7 +155,7 @@ def test_no_ranges_draws_scores_only():
     assert "Rank ranges are not available for this run." in text
     assert "97.0 [95.0, 98.0]" in text and "90.0 [88.0, 92.0]" in text
     assert html.count("dial-track dial-score") == 2
-    assert not re.search(r"dial-rank\b|dial-band|dial-one", html)
+    assert not re.search(r"dial-rank\b|dial-band", html)
     assert PAIRED not in text and pd.RANK_HEAD not in text
 
 
@@ -163,11 +168,11 @@ def test_absent_rank_keys_mean_no_range():
 def test_provisional_row_takes_no_position():
     rows = [*_lineup(3, 2), _row("Partial", 80, 78, 82, eligible=False)]
     html = _render(rows)
-    assert pd.PROVISIONAL_TEXT in html and "--n:3;" in html
-    assert html.count("dial-dot") == 7     # 4 scores, 3 places
+    assert html.count(f">{pd.PROVISIONAL_TEXT}<") == 1
+    assert html.count("dial-dot") == 4
 
 
-# --- the fold on stacked layouts ------------------------------------------
+# --- the fold ------------------------------------------
 
 def _folded(html):
     found = re.search(r'<details class="dial-more">(.*?)</details>', html, re.S)
@@ -184,7 +189,7 @@ def test_board_folds_after_the_named_model(board):
     assert html.count('<li class="dial-row') == len(board)
 
 
-@pytest.mark.parametrize("n, folded", [(9, 0), (10, 4), (24, 18)])
+@pytest.mark.parametrize("n, folded", [(12, 0), (15, 0), (16, 4), (24, 12)])
 def test_fold_needs_enough_rows(n, folded):
     rows = _lineup(n, 5)
     for r in rows[5:]:
@@ -197,24 +202,18 @@ def test_fold_needs_enough_rows(n, folded):
 
 
 def test_fold_waits_for_the_named_model():
-    rows = [_row(f"Model {i}", 97 - i, 96.5 - i, 97.5 - i, (1 if i == 0 else 2, 12))
-            for i in range(12)]
+    rows = [_row(f"Model {i}", 97 - i, 96.5 - i, 97.5 - i, (1 if i == 0 else 2, 20))
+            for i in range(20)]
     rows[0]["score"]["lo"] = 96.6
-    rows[3]["score"]["hi"] = 97.0
+    rows[13]["score"]["hi"] = 97.0
     html = _render(rows)
-    assert "That is why Model 3," in _text(html)
-    assert _folded(html) == [f"Model {i}" for i in range(4, 12)]
+    assert "That is why Model 13," in _text(html)
+    assert _folded(html) == [f"Model {i}" for i in range(14, 20)]
 
 
 def test_fold_without_rank_ranges():
-    rows = [_row(f"Model {i}", 97 - i, 95 - i, 98 - i) for i in range(12)]
-    assert len(_folded(_render(rows))) == 12 - pd.SHOWN_WITHOUT_BAND
-
-
-def test_wide_layout_keeps_control_as_fallback():
-    """The control may only be hidden where the closed content can be shown."""
-    guard = pd.CSS.index("@supports selector(::details-content)")
-    assert pd.CSS.index(".dial-more summary{display:none}") > guard
+    rows = [_row(f"Model {i}", 97 - i, 95 - i, 98 - i) for i in range(20)]
+    assert len(_folded(_render(rows))) == 20 - pd.SHOWN
 
 
 # --- scales ---------------------------------------------------------------
@@ -230,13 +229,6 @@ def test_score_scale_starts_below_data(lowest, start):
     (65, [65, 70, 80, 90, 100]), (90, [90, 95, 100]), (0, [0, 20, 40, 60, 80, 100])])
 def test_score_ticks(start, ticks):
     assert pd._score_ticks(start) == ticks
-
-
-@pytest.mark.parametrize("n, ticks", [
-    (1, [1]), (2, [1, 2]), (24, [1, 5, 10, 15, 20, 24]), (26, [1, 5, 10, 15, 20, 26]),
-    (30, [1, 5, 10, 15, 20, 25, 30])])
-def test_rank_ticks(n, ticks):
-    assert pd._rank_ticks(n) == ticks
 
 
 def test_one_model_renders():

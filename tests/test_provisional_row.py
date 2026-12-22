@@ -100,7 +100,7 @@ def test_first_place_line_says_ranked_when_a_provisional_row_is_on_the_board(tmp
     assert "ranked current" not in _visible(lb.render_card_svg(plain))
     prov = _with_provisional(_tied_top_ledger(tmp_path / "b", monkeypatch, 6, 1))
     html = lb.render_html(prov)
-    h1 = html.split("<h1>")[1].split("</h1>")[0]
-    assert "ranks first of 6 ranked current models" in h1
+    finding = html.split('<p class="finding col">')[1].split("</p>")[0]
+    assert "ranks first of 6 ranked current models" in finding
     assert 'content="Model A ranks first of 6 ranked current models.' in html   # meta and og
     assert "ranks first of 6 ranked current models" in _visible(lb.render_card_svg(prov))

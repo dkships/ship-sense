@@ -1,18 +1,17 @@
-"""The page's hero chart, "the dial": every current model on one row, with the
-positions it could hold beside the score it got.
+"""The page's first chart, "the dial": every current model on one row, its score
+and 95% interval on one scale, and the places it could hold beside them.
 
-    name  lab   |1|   5    10   15 ... N     65  70    80    90   100
-    Model A Lab |●|■■■■                                      ■●■   97.1 [95.5, 98.5]
-    Model B Lab |■|●■■■■■■■  band note                      ■●■    96.8 [95.4, 98.0]
+    name  lab            65  70    80    90   100    Score  95% interval  Could rank
+    Model A Lab                           ==O=        97.1  [95.5, 98.5]     1-5
     ------------ the yellow band: rows whose rank range reaches 1 -------------
-    Model C Lab     ■■●■■■■■■                             ■●■      93.7 [91.4, 95.8]
+    Model C Lab                         ==O==         93.7  [91.4, 95.8]     2-14
 
 Pure drawing: src.leaderboard passes the ranked rows and the lab colour and
 name lookups in, so this module reads no file and imports nothing from there.
 Every figure, tick and note is computed from the rows. Layout is CSS container
 queries on percent positions, so it restacks for a phone without JavaScript.
-The stacked layout folds the rows after the band and its next model into a
-native <details>; the wide layout shows that <details>' content while closed.
+Rows past the first SHOWN sit in a native <details>. `render_svg` draws the same
+rows, all of them, for the README.
 """
 from __future__ import annotations
 
@@ -23,143 +22,104 @@ from itertools import groupby
 
 SCORE_MAX = 100
 SCORE_GRID = 5                  # points between hairlines; the scale starts on one
-RANK_TICK_LABELS = 6            # aim for about this many numbers on the rank scale
-RANK_TICK_STEPS = (1, 2, 5, 10, 20, 50)
 SCORE_TICK_STEPS = ((20, 5), (50, 10), (SCORE_MAX, 20))    # (widest span, step)
 
-# The band note sits right of the band's longest bar when this share of the
-# rank scale is free there; otherwise it gets its own line under the band.
-NOTE_ROOM = 0.36
-
-# The stacked layout keeps the rows past the shown ones behind a disclosure,
-# unless so few are left that a control would cost more than it saves.
+# Rows shown before the disclosure, unless so few are left that a control would
+# cost more than it saves.
+SHOWN = 12
 MIN_FOLDED = 4
-SHOWN_WITHOUT_BAND = 6
 
 NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven",
                 "eight", "nine", "ten", "eleven", "twelve")
 
-RANK_HEAD = "Every position each model could hold (95% rank range)"
-SCORE_HEAD = "Ship Sense Score, 95% interval"
+SCORE_HEAD = "Score"
+INTERVAL_HEAD = "95% interval"
+RANK_HEAD = "Could rank"
 PAIRED_NOTE = ("Rank ranges come from paired tests on the same cases, not from whether "
                "two score intervals overlap.")
 NO_RANKS_NOTE = "Rank ranges are not available for this run."
-PLACE_NOTE = "On the rank scale, the dot is the model’s place by score."
-NO_RANGE_TEXT = "No rank range"
-PROVISIONAL_TEXT = "Provisional, not ranked"
+NO_RANGE_TEXT = "No range"
+PROVISIONAL_TEXT = "Not ranked"
 FOLD_OPEN_TEXT = "Show fewer models"
 
 CSS = """
-.dial{container-type:inline-size;margin:0;color:var(--ink);font:400 12px/1.4 var(--read)}
+.dial{container-type:inline-size;margin:0;color:var(--ink);font:400 1rem/1.4 var(--read);
+ font-variant-numeric:tabular-nums}
 .dial ol,.dial p{margin:0;padding:0;max-width:none}
 .dial ol{list-style:none}
 .dial b,.dial i,.dial s{font-style:normal;text-decoration:none}
 .dial-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.dial-panel{--line:color-mix(in srgb,var(--ink) 11%,transparent);--pad:24px;position:relative;
- background:var(--panel);border:1px solid color-mix(in srgb,var(--ink2) 38%,transparent);
- border-radius:6px;padding:12px var(--pad) 0;overflow:hidden}
-.dial-grid{display:grid;grid-template-columns:236px minmax(0,480fr) minmax(0,294fr) 142px;column-gap:40px}
+.dial-panel{--line:color-mix(in srgb,var(--ink) 10%,transparent);position:relative}
+.dial-grid{display:grid;grid-template-columns:16.5rem minmax(0,1fr) 3.25rem 6.25rem 4.75rem;column-gap:1.25rem;
+ padding:0 1rem}
 
-/* column heads and tick numbers */
-.dial-cols{align-items:end}
-.dial-cols p{color:var(--ink);font-weight:700;font-size:13px;margin-bottom:4px;text-wrap:balance}
-.dial-rank-head{grid-column:2}
-.dial-score-head{grid-column:3/5}
-.dial-ticks{position:relative;height:20px;color:var(--ink2);grid-row:2}
-.dial-rank-ticks{grid-column:2}
-.dial-score-ticks{grid-column:3}
-.dial-ticks span{position:absolute;bottom:0;transform:translateX(-50%);line-height:20px}
-.dial-ticks .dial-one{width:calc(100%/var(--n));text-align:center;background:var(--zone);
- color:var(--on-zone);font-weight:700;border-radius:3px 3px 0 0}
+/* the scale and the column heads */
+.dial-cols{align-items:end;padding-bottom:.5rem;font-size:.8125rem;color:var(--ink2)}
+.dial-cols span{text-align:right;white-space:nowrap}
+.dial-ticks{position:relative;height:1.25rem;grid-column:2}
+.dial-ticks span{position:absolute;bottom:0;transform:translateX(-50%)}
 
 /* one row per model */
-.dial-row{height:19px;align-items:center}
-.dial-name{font-size:12px;white-space:nowrap}
-.dial-name b{font:500 15px/1 var(--head);margin-right:6px}
-.dial-name i,.dial-val i{color:var(--ink2)}
-.dial-val{text-align:right;white-space:nowrap}
-.dial-val b{font-weight:400}
-.dial-track{position:relative;height:100%;border-right:1px solid var(--line)}
-.dial-rank{background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/var(--n)))}
-.dial-score{background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/var(--m)))}
+.dial-row{height:2.75rem;align-items:center}
+.dial-name{white-space:nowrap}
+.dial-name b{font-weight:600;font-size:1.0625rem;margin-right:.35rem}
+.dial-name i,.dial-val i,.dial-rank{color:var(--ink2);font-size:.875rem}
+.dial-val{display:contents}
+.dial-val b{font-weight:600;font-size:1.0625rem;text-align:right}
+.dial-val i,.dial-rank{text-align:right;white-space:nowrap}
+.dial-track{position:relative;height:100%;border-right:1px solid var(--line);
+ background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/var(--m)))}
 .dial-track s{position:absolute;top:50%;transform:translateY(-50%)}
-.dial-bar{height:6px;background:var(--grey);border-radius:1px}
-.dial-track .dial-dot{width:9px;height:9px;transform:translate(-50%,-50%);border-radius:50%;
- background:var(--c);box-shadow:0 0 0 1.5px var(--panel)}
-.dial-score .dial-dot{width:8px;height:8px}
-.dial-track em{position:absolute;left:4px;top:50%;transform:translateY(-50%);font-style:normal;
- color:var(--ink2);background:var(--panel);padding:0 4px}
+.dial-bar{height:.625rem;background:color-mix(in srgb,var(--c) 30%,var(--panel));border-radius:.3125rem}
+.dial-track .dial-dot{width:.9375rem;height:.9375rem;transform:translate(-50%,-50%);border-radius:50%;
+ background:var(--c);box-shadow:0 0 0 2px var(--panel)}
 
 /* the band: rows whose rank range reaches 1 */
-.dial-band{position:relative;margin:0 calc(-1*var(--pad));background:var(--zone-t)}
-.dial-band .dial-row{height:36px;padding:0 var(--pad)}
-.dial-band .dial-name b{font-size:19px;font-weight:600;margin-right:8px}
-.dial-band .dial-val b{font-size:15px;font-weight:700}
-.dial-band .dial-rank{background:linear-gradient(var(--zone),var(--zone)) 0 0/calc(100%/var(--n)) 100% no-repeat,
- repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/var(--n)))}
-.dial-band .dial-bar{height:14px;background:var(--ink)}
-.dial-band .dial-dot{width:14px;height:14px;box-shadow:0 0 0 2px var(--panel)}
-.dial-band .dial-score .dial-dot{width:10px;height:10px;box-shadow:0 0 0 1.5px var(--panel)}
-.dial-band+.dial-rest{padding-top:7px}
-.dial-rest+.dial-band{margin-top:7px}
-.dial-note{font-size:13px;line-height:1.45;text-wrap:balance}
-.dial .dial-note{padding:2px var(--pad) 12px}
-.dial-note span{grid-column:2}
-.dial .dial-beside{position:absolute;inset:0;align-items:center;padding:0 var(--pad);pointer-events:none}
-.dial-beside span{margin-left:calc(var(--x) + 20px);max-width:180px}
+.dial-band{--wash:color-mix(in srgb,var(--zone-t) 55%,var(--panel));background:var(--wash);border-radius:.5rem;
+ box-shadow:inset 4px 0 var(--zone)}
+.dial-band .dial-row{height:3rem}
+.dial-band .dial-bar{background:color-mix(in srgb,var(--c) 38%,var(--wash))}
+.dial-band .dial-dot{box-shadow:0 0 0 2px var(--wash)}
+.dial-band .dial-rank{color:var(--ink);font-weight:600}
+.dial-note{padding:.25rem 1rem;font-size:.9375rem;color:var(--ink)}
+.dial .dial-note{padding:.375rem 1rem .875rem}
+.dial-band+.dial-rest,.dial-rest+.dial-band{margin-top:.375rem}
 
-.dial-foot{margin:8px calc(-1*var(--pad)) 0;padding:11px var(--pad) 13px;font-size:12.5px;line-height:1.55;
- border-top:1px solid color-mix(in srgb,var(--ink2) 38%,transparent)}
-.dial-foot p+p{color:var(--ink2)}
+.dial-foot{max-width:var(--col);margin:1.5rem auto 0;font-size:.875rem;line-height:1.6;color:var(--ink2)}
 
-/* the fold: a control on stacked layouts only */
-.dial-more summary{margin:10px 0 6px;padding:12px 14px;border:1.5px solid var(--ink);border-radius:4px;
- font-size:14px;cursor:pointer}
+.dial-more summary{width:fit-content;margin:1.25rem auto 0;padding:.75rem 1.375rem;border:1px solid var(--grey);
+ border-radius:2rem;font-size:.9375rem;line-height:1.2;cursor:pointer;list-style:none}
+.dial-more summary::-webkit-details-marker{display:none}
+.dial-more summary:hover{border-color:var(--ink)}
 .dial-more summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .dial-more[open] .dial-closed,.dial-more:not([open]) .dial-open{display:none}
+/* Opened, the control follows the rows it added. */
+.dial-more[open]{display:flex;flex-direction:column}
+.dial-more[open] summary{order:1}
 
-/* Wide: show the closed details' content and drop its control. A browser
-   without ::details-content skips this block and keeps a working control. */
-@supports selector(::details-content){
- @container (min-width:860.02px){
-  .dial-more::details-content{content-visibility:visible}
-  .dial-more summary{display:none}
- }
+/* a run without rank ranges has no last column */
+.dial-plain .dial-grid{grid-template-columns:16.5rem minmax(0,1fr) 3.25rem 6.25rem}
+
+@container (max-width:960px){
+ .dial-grid{grid-template-columns:12.5rem minmax(0,1fr) 3rem 6rem 4.5rem;column-gap:.875rem;padding:0 .75rem}
+ .dial-plain .dial-grid{grid-template-columns:12.5rem minmax(0,1fr) 3rem 6rem}
+ .dial-name{line-height:1.25}
+ .dial-name i{display:block;font-size:.8125rem}
 }
-
-/* a run without rank ranges: the score side takes the room */
-.dial-plain .dial-grid{grid-template-columns:236px minmax(0,1fr) 142px}
-.dial-plain .dial-score-head{grid-column:2/4}
-.dial-plain .dial-score-ticks{grid-column:2}
-
-@container (max-width:1140px){
- .dial-grid{grid-template-columns:212px minmax(0,3fr) minmax(0,2fr) 126px;column-gap:20px}
- .dial-band .dial-name b{font-size:17px}
- .dial-band .dial-val b{font-size:14px}
- .dial .dial-beside{position:static;display:block;padding:2px var(--pad) 12px}
- .dial-beside span{margin:0;max-width:none}
-}
-
-/* phone and small tablet: name and score on one line, the bar under it */
-@container (max-width:860px){
- .dial-panel{--pad:14px;padding-top:14px}
- .dial-grid,.dial-plain .dial-grid{grid-template-columns:minmax(0,1fr) auto;column-gap:10px}
- .dial-cols>*,.dial-plain .dial-cols>*{grid-column:1/-1}
- .dial-score-head{grid-row:1;text-align:right}
- .dial-rank-head{grid-row:2}
- .dial-ticks{grid-row:3}
- .dial-ranked .dial-score,.dial-ranked .dial-score-ticks,.dial-ranked .dial-scale{display:none}
- .dial-row{height:auto;padding:7px 0 5px;row-gap:3px;align-items:baseline}
- .dial-band .dial-row{height:auto;padding:8px var(--pad) 6px}
- .dial-name{white-space:normal;font-size:12px;line-height:1.3}
- .dial-name i{display:inline-block}
- .dial-name b{font-size:16px;line-height:1.2}
- .dial-band .dial-name b{font-size:18px}
- .dial-val{grid-row:1;grid-column:2;font-size:13px}
- .dial-val i{font-size:12px}
- .dial-track{grid-row:2;grid-column:1/-1;height:14px}
- .dial-bar{height:7px}
- .dial-band .dial-track{height:20px}
+/* phone and upright tablet: name and score on one line, the scale under it, then the places and the interval */
+@container (max-width:780px){
+ .dial-grid,.dial-plain .dial-grid{grid-template-columns:minmax(0,1fr) auto;gap:.375rem .75rem}
+ .dial-cols{padding-bottom:.375rem}
+ .dial-cols>span{display:none}
+ .dial-ticks{grid-column:1/-1}
+ .dial-row,.dial-band .dial-row{height:auto;padding-top:.75rem;padding-bottom:.625rem;align-items:baseline}
+ .dial-name{white-space:normal}
+ .dial-name i{display:inline;font-size:.875rem}
+ .dial-val b{grid-row:1;grid-column:2}
+ .dial-track{grid-row:2;grid-column:1/-1;height:1.125rem}
+ .dial-rank{grid-row:3;grid-column:1;text-align:left;margin-top:-.125rem}
+ .dial-val i{grid-row:3;grid-column:2;margin-top:-.125rem}
+ .dial-rank::before{content:"Could rank "}
 }
 
 /* forced colours drop backgrounds, and the marks are backgrounds */
@@ -212,25 +172,8 @@ def _score_ticks(start: int) -> list[int]:
     return [start, *range(first, SCORE_MAX, step), SCORE_MAX]
 
 
-def _rank_ticks(n: int) -> list[int]:
-    """1, round positions between, and n: 1, 5, 10, 15, 20, 24. A round number
-    too close to either end is dropped so two labels never touch."""
-    if n == 1:
-        return [1]
-    step = next((s for s in RANK_TICK_STEPS if n <= s * RANK_TICK_LABELS),
-                RANK_TICK_STEPS[-1])
-    room = step / 2
-    middle = [t for t in range(step, n, step) if t - 1 >= room and n - t >= room]
-    return [1, *middle, n]
-
-
 def _score_share(value: float, start: int) -> float:
     return (value - start) / (SCORE_MAX - start)
-
-
-def _place_share(place: int, n: int) -> float:
-    """Middle of a position's column on the rank scale."""
-    return (place - 0.5) / n
 
 
 # --- marks ----------------------------------------------------------------
@@ -240,13 +183,15 @@ def _marks(left: float, right: float, dot: float) -> str:
             f'<s class="dial-dot" style="left:{_pct(dot)}"></s>')
 
 
-def _rank_track(row: dict, place: int, n: int) -> str:
+def _rank_cell(row: dict) -> str:
+    """The rank range as a figure: "1\u20135"."""
+    if not _is_ranked(row):
+        return PROVISIONAL_TEXT
     if not _has_range(row):
-        text = NO_RANGE_TEXT if _is_ranked(row) else PROVISIONAL_TEXT
-        return f'<span class="dial-track dial-rank" aria-hidden="true"><em>{text}</em></span>'
-
-    marks = _marks((row["rank_lo"] - 1) / n, row["rank_hi"] / n, _place_share(place, n))
-    return f'<span class="dial-track dial-rank" aria-hidden="true">{marks}</span>'
+        return NO_RANGE_TEXT
+    if row["rank_lo"] == row["rank_hi"]:
+        return str(row["rank_lo"])
+    return f'{row["rank_lo"]}\u2013{row["rank_hi"]}'
 
 
 def _score_track(row: dict, start: int) -> str:
@@ -272,15 +217,16 @@ def _row_sentence(row: dict, lab: str) -> str:
             f'{_rank_words(row)}')
 
 
-def _row_html(row: dict, rank_track: str, start: int, color: str, lab: str) -> str:
+def _row_html(row: dict, has_ranks: bool, start: int, color: str, lab: str) -> str:
     value, lo, hi = (_score_text(row["score"][k]) for k in ("value", "lo", "hi"))
+    rank = f'<span class="dial-rank" aria-hidden="true">{_rank_cell(row)}</span>' if has_ranks else ""
     return (f'<li class="dial-row dial-grid" style="--c:{escape(color)}">'
             f'<span class="dial-sr">{escape(_row_sentence(row, lab))}</span>'
             f'<span class="dial-name" aria-hidden="true"><b>{escape(row["label"])}</b> '
             f'<i>{escape(lab)}</i></span>'
-            f'{rank_track}{_score_track(row, start)}'
+            f'{_score_track(row, start)}'
             f'<span class="dial-val" aria-hidden="true"><b>{value}</b> '
-            f'<i>[{lo}, {hi}]</i></span></li>')
+            f'<i>[{lo}, {hi}]</i></span>{rank}</li>')
 
 
 # --- generated notes ------------------------------------------------------
@@ -328,40 +274,26 @@ def _tick(text: int, share: float) -> str:
     return f'<span style="left:{_pct(share)}">{text}</span>'
 
 
-def _rank_head(n: int, band: list[dict]) -> str:
-    ticks = [_tick(t, _place_share(t, n)) for t in _rank_ticks(n)]
-    if band:
-        ticks[0] = ticks[0].replace("<span", '<span class="dial-one"', 1)
-    return (f'<p class="dial-rank-head">{RANK_HEAD}</p>'
-            f'<div class="dial-ticks dial-rank-ticks" aria-hidden="true">{"".join(ticks)}</div>')
-
-
-def _score_head(start: int) -> str:
+def _head_html(start: int, has_ranks: bool) -> str:
     ticks = "".join(_tick(t, _score_share(t, start)) for t in _score_ticks(start))
-    return (f'<p class="dial-score-head">{SCORE_HEAD}</p>'
-            f'<div class="dial-ticks dial-score-ticks" aria-hidden="true">{ticks}</div>')
+    rank = f"<span>{RANK_HEAD}</span>" if has_ranks else ""
+    return (f'<div class="dial-cols dial-grid" aria-hidden="true">'
+            f'<div class="dial-ticks">{ticks}</div>'
+            f'<span>{SCORE_HEAD}</span><span class="dial-iv">{INTERVAL_HEAD}</span>{rank}</div>')
 
 
-def _note_html(band: list[dict], n: int) -> str:
+def _note_html(band: list[dict]) -> str:
     note = _band_note(band)
-    if not note:
-        return ""
-
-    reach = max(r["rank_hi"] for r in band) / n
-    if 1 - reach < NOTE_ROOM:
-        return f'<p class="dial-note"><span>{note}</span></p>'
-    return (f'<p class="dial-note dial-beside dial-grid">'
-            f'<span style="--x:{_pct(reach)}">{note}</span></p>')
+    return f'<p class="dial-note">{note}</p>' if note else ""
 
 
 def _shown_count(rows: list[dict]) -> int:
-    """How many rows the stacked layout shows before its fold: through the band
-    and the next model, and as far as the model the foot note names."""
+    """How many rows show before the disclosure: at least SHOWN, always through
+    the band and the next model, and as far as the model the foot note names."""
+    shown = SHOWN
     band = [i for i, r in enumerate(rows) if _in_band(r)]
-    if not band:
-        shown = SHOWN_WITHOUT_BAND
-    else:
-        shown = band[-1] + 2
+    if band:
+        shown = max(shown, band[-1] + 2)
 
     named = _overlap_model(rows)
     if named is not None:
@@ -408,9 +340,8 @@ def _foot_html(rows: list[dict], has_ranks: bool, start: int) -> str:
     if not has_ranks:
         return f'<p>{NO_RANKS_NOTE} {scale}</p>'.replace(" </p>", "</p>")
 
-    first = " ".join(t for t in (PAIRED_NOTE, escape(_overlap_note(rows))) if t)
-    scale = f' <span class="dial-scale">{scale}</span>' if scale else ""
-    return f"<p>{first}</p><p>{PLACE_NOTE}{scale}</p>"
+    words = " ".join(t for t in (PAIRED_NOTE, escape(_overlap_note(rows)), scale) if t)
+    return f"<p>{words}</p>"
 
 
 def _figure_label(count: int, has_ranks: bool) -> str:
@@ -430,20 +361,74 @@ def render(rows: list[dict], lab_color: Callable[[str], str],
     has_ranks = any(_has_range(r) for r in rows)
     band = [r for r in rows if _in_band(r)]
 
-    drawn = []
-    place = 0
-    for row in rows:
-        place += _is_ranked(row)
-        track = _rank_track(row, place, n) if has_ranks else ""
-        drawn.append(_row_html(row, track, start, lab_color(row["provider"]),
-                               lab_name(row["provider"])))
+    drawn = [_row_html(row, has_ranks, start, lab_color(row["provider"]),
+                       lab_name(row["provider"])) for row in rows]
 
     kind = "dial-ranked" if has_ranks else "dial-plain"
     gridlines = (SCORE_MAX - start) // SCORE_GRID
-    rank_head = _rank_head(n, band) if has_ranks else ""
     return (f'<figure class="dial" aria-label="{_figure_label(len(rows), has_ranks)}">\n'
-            f'<div class="dial-panel {kind}" style="--n:{max(n, 1)};--m:{gridlines}">\n'
-            f'<div class="dial-cols dial-grid">{rank_head}{_score_head(start)}</div>\n'
-            f'{_body_html(rows, drawn, _note_html(band, n))}\n'
+            f'<div class="dial-panel {kind}" style="--m:{gridlines}">\n'
+            f'{_head_html(start, has_ranks)}\n'
+            f'{_body_html(rows, drawn, _note_html(band))}\n'
             f'<figcaption class="dial-foot">{_foot_html(rows, has_ranks, start)}</figcaption>\n'
             f'</div>\n</figure>')
+
+
+# --- the README's copy ------------------------------------------------------
+
+SVG_W = 960
+SVG_ROW, SVG_TOP, SVG_FOOT = 34, 112, 62       # a row, the first row's top, the source line
+SVG_TRACK = (310, 710)                         # the score scale, left and right
+SVG_SCORE_X, SVG_RANGE_X, SVG_RANK_X = 776, 862, 936
+SVG_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
+
+
+def render_svg(rows: list[dict], title: str, source: str, inks: dict,
+               lab_ink: Callable[[str], str], lab_name: Callable[[str], str]) -> str:
+    """docs/ranking.svg: every current model on one score scale, with literal
+    colours and system type, because GitHub shows it as an image."""
+    if not rows:
+        return ""
+    start = _scale_start(rows)
+    left, right = SVG_TRACK
+    bottom = SVG_TOP + SVG_ROW * len(rows)
+    height = bottom + SVG_FOOT
+
+    def at(value: float) -> float:
+        return left + _score_share(value, start) * (right - left)
+
+    def text(x: float, y: float, words: str, size: int, ink: str = "ink2", extra: str = "") -> str:
+        return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{inks[ink]}" {extra}>{words}</text>'
+
+    end = 'text-anchor="end"'
+    out = text(24, 42, escape(title), 24, "ink", 'font-weight="700"')
+    out += text(24, 68, "Ship Sense Score with its 95% interval, and the places each model could hold.", 15)
+    for x, words in ((SVG_SCORE_X, SCORE_HEAD), (SVG_RANGE_X, "95% interval"), (SVG_RANK_X, RANK_HEAD)):
+        out += text(x, SVG_TOP - 10, words, 13, extra=end)
+    for tick in _score_ticks(start):
+        out += text(at(tick), SVG_TOP - 10, str(tick), 13, extra='text-anchor="middle"')
+    for i, row in enumerate(rows):
+        if _in_band(row):
+            out += (f'<rect x="12" y="{SVG_TOP + i * SVG_ROW}" width="{SVG_W - 24}" height="{SVG_ROW}" '
+                    f'fill="{inks["zone-t"]}" fill-opacity=".55"/>'
+                    f'<rect x="12" y="{SVG_TOP + i * SVG_ROW}" width="4" height="{SVG_ROW}" fill="{inks["zone"]}"/>')
+    for tick in range(start, SCORE_MAX + 1, SCORE_GRID):
+        out += (f'<path d="M{at(tick):.1f} {SVG_TOP}V{bottom}" stroke="{inks["ink"]}" stroke-opacity=".1"/>')
+    for i, row in enumerate(rows):
+        y = SVG_TOP + (i + 0.5) * SVG_ROW
+        value, lo, hi = (row["score"][k] for k in ("value", "lo", "hi"))
+        ink = lab_ink(row["provider"])
+        name = (f'{escape(row["label"])}<tspan dx="8" font-size="13" font-weight="400" fill="{inks["ink2"]}">'
+                f'{escape(lab_name(row["provider"]))}</tspan>')
+        out += text(24, y + 5, name, 16, "ink", 'font-weight="600"')
+        out += (f'<path d="M{at(lo):.1f} {y}H{at(hi):.1f}" stroke="{ink}" stroke-opacity=".35" stroke-width="8" '
+                f'stroke-linecap="round"/>'
+                f'<circle cx="{at(value):.1f}" cy="{y}" r="6.5" fill="{ink}"/>')
+        out += text(SVG_SCORE_X, y + 5, _score_text(value), 16, "ink", f'{end} font-weight="600"')
+        out += text(SVG_RANGE_X, y + 5, f"{_score_text(lo)}\u2013{_score_text(hi)}", 12, extra=end)
+        out += text(SVG_RANK_X, y + 5, _rank_cell(row), 14, "ink" if _in_band(row) else "ink2", end)
+    out += text(24, bottom + 28, escape(source), 13)
+    out += text(24, bottom + 47, f"Yellow: could rank first. {_scale_note(start)}".strip(), 13)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SVG_W} {height}" width="{SVG_W}" height="{height}" '
+            f'font-family="{SVG_FONT}" font-variant-numeric="tabular-nums">'
+            f'<rect width="{SVG_W}" height="{height}" fill="{inks["panel"]}"/>{out}</svg>\n')
