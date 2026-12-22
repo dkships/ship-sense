@@ -1701,34 +1701,36 @@ def _history_rows(runs: list[dict]) -> str:
     return out
 
 
-# The paper/ink system (v4.6 design): a near-white page whose only color is
-# data. One table drives the page's CSS custom properties and the literal
-# colors the standalone SVGs and the share card need, so the surfaces can't
-# drift apart. `band` is the one tinted surface: it marks the models the paired
-# tests can't separate. `quiet` paints the marks that are context, not focus.
-_TOKENS = {"paper": "#fcfcfb", "ink": "#1a1d23", "text": "#30353d",
-           "muted": "#5d6470", "rule": "#e3e5e9", "band": "#eef0f3",
-           "quiet": "#b9bec6"}
+# The chart inks: the colors every chart draws in, on the page, in the README's
+# standalone SVGs and on the share card, so the surfaces can't drift apart.
+# They are the page's enamel inks on a white panel. `band` is the one tinted
+# surface, the page's yellow: it marks the models that could rank #1. `quiet`
+# paints the marks that are context, not focus.
+_TOKENS = {"paper": "#fcfcfb", "ink": "#0d2b35", "text": "#0d2b35",
+           "muted": "#41606a", "rule": "#dde5e6", "band": "#fff3b5",
+           "quiet": "#b3c2c5"}
 # The head-to-head matrix keeps its diverging polarity pair (win / loss), the
 # one non-lab hue on the page: CVD 11.2, normal vision 18.1, and every cell
 # repeats its state as a glyph. Nowhere else carries it.
 _WIN_INK, _LOSS_INK = "#0f766e", "#9a5b00"
-# The page's own colors, over the tokens above: an enamel ground, white panels
+# The page's own colors, around the chart inks: an enamel ground, white panels
 # that carry every chart and table, and one yellow. Yellow means "could rank #1"
-# or the documented answer, and nothing else. The charts keep _TOKENS (see
-# _root_css): the README and the card draw the same marks from that table.
-_PAGE_TOKENS = {"ground": "#d6dfdf", "panel": _TOKENS["paper"], "ink": "#0d2b35",
-                "ink2": "#41606a", "zone": "#ffd83d", "zone-t": "#fff3b5",
-                "grey": "#78909a", "line": "#b3c2c5", "hair": "#dde5e6",
-                "paper": _TOKENS["paper"], "text": "#0d2b35", "muted": "#41606a",
-                "rule": "#dde5e6", "band": "#e6eded", "quiet": "#b3c2c5"}
+# or the documented answer, and nothing else. Inside a chart `band` is that
+# yellow's tint; on the page it is a grey surface (code, the archive banner),
+# so the charts get _TOKENS back (see _root_css).
+_PAGE_TOKENS = {"ground": "#d6dfdf", "panel": _TOKENS["paper"], "ink": _TOKENS["ink"],
+                "ink2": _TOKENS["muted"], "zone": "#ffd83d", "zone-t": _TOKENS["band"],
+                "grey": "#78909a", "line": _TOKENS["quiet"], "hair": _TOKENS["rule"],
+                "paper": _TOKENS["paper"], "text": _TOKENS["text"],
+                "muted": _TOKENS["muted"], "rule": _TOKENS["rule"], "band": "#e6eded",
+                "quiet": _TOKENS["quiet"]}
 # Type: Barlow Semi Condensed for headings and B612, a cockpit-display face, for
 # everything else on the page. The charts keep Public Sans, the face their label
 # fitting is measured in. All are self-hosted from docs/fonts/ (Latin subsets,
 # SIL OFL, licences beside them), so the page makes no external request: a font
-# host would see every visitor's IP. The share card embeds _FONT_FACES, so the
-# page's faces stay out of that list. The README SVGs are shown as <img>, which
-# cannot fetch fonts, so they name the system stack.
+# host would see every visitor's IP. The share card embeds the page's faces
+# (_CARD_FACES). The README SVGs are shown as <img>, which cannot fetch fonts,
+# so they name the system stack.
 _HEAD = '"Barlow Semi Condensed","Arial Narrow",Helvetica,Arial,sans-serif'
 # B612's parentheses read as square brackets, and the page prints both: a system
 # face sets those two glyphs, so "(95% CI)" and "[1.4, 5.6]" differ.
@@ -1756,23 +1758,21 @@ class _FontFace:
     file: str
 
 
-_FONT_FACES = (_FontFace("Newsreader", 500, _FontStyle.NORMAL, "Newsreader-500-latin.woff"),
-               _FontFace("Public Sans", 400, _FontStyle.NORMAL, "PublicSans-400-latin.woff"),
-               _FontFace("Public Sans", 500, _FontStyle.NORMAL, "PublicSans-500-latin.woff"),
-               _FontFace("Public Sans", 600, _FontStyle.NORMAL, "PublicSans-600-latin.woff"),
-               _FontFace("Public Sans", 400, _FontStyle.ITALIC,
-                         "PublicSans-400italic-latin.woff"))
-
-
-# The page's faces. Never merge them into _FONT_FACES: the card inlines that list.
+# The charts' face on the page.
+_CHART_FACES = (_FontFace("Public Sans", 400, _FontStyle.NORMAL, "PublicSans-400-latin.woff"),
+                _FontFace("Public Sans", 500, _FontStyle.NORMAL, "PublicSans-500-latin.woff"),
+                _FontFace("Public Sans", 600, _FontStyle.NORMAL, "PublicSans-600-latin.woff"),
+                _FontFace("Public Sans", 400, _FontStyle.ITALIC,
+                          "PublicSans-400italic-latin.woff"))
+# The page's faces, preloaded on the page.
 _PAGE_FACES = (_FontFace("Barlow Semi Condensed", 500, _FontStyle.NORMAL,
                          "BarlowSemiCondensed-500-latin.woff2"),
                _FontFace("Barlow Semi Condensed", 600, _FontStyle.NORMAL,
                          "BarlowSemiCondensed-600-latin.woff2"),
                _FontFace("B612", 400, _FontStyle.NORMAL, "B612-400-latin.woff2"),
                _FontFace("B612", 700, _FontStyle.NORMAL, "B612-700-latin.woff2"))
-# The charts' face, from the card's list so both read one table.
-_CHART_FACES = tuple(f for f in _FONT_FACES if f.family == "Public Sans")
+# The share card is set in the page's faces and carries them inside the file.
+_CARD_FACES = _PAGE_FACES
 
 
 def _font_format(face: _FontFace) -> str:
@@ -1818,7 +1818,8 @@ def _literal_tokens(markup: str) -> str:
 
 def _root_css() -> str:
     """The :root block: the page's color tokens, lab inks and font stacks. The
-    charts and their keys get the chart tokens back, so their inks don't move."""
+    charts and their keys get the chart tokens back, so a chart's `band` is the
+    yellow tint and not the page's grey surface."""
     colors = "".join(f"--{name}:{ink};" for name, ink in _PAGE_TOKENS.items())
     chart = "".join(f"--{name}:{ink};" for name, ink in _TOKENS.items())
     labs = "".join(f"--{lab}:{ink};" for lab, ink in _PROVIDER_INK.items())
@@ -6434,16 +6435,19 @@ Bank <code>{bank_hash}</code> ({bank_hash_label}), {bank_label}. Statistical met
 # the card shows about 550 px wide: how many models the paired tests can't
 # separate from #1, drawn as overlapping intervals on one labelled scale, and
 # the best score by release date. The full board stays on the page and in
-# docs/field.svg.
+# docs/field.svg. It wears the page's colors: the enamel ground, two white
+# panels, and the yellow band under the models that could rank #1.
 #
 #   +-------------------------------------------------------------------+
 #   | Ship Sense                                                         |
 #   | CARD_PITCH                                                         |
-#   | N of M current models could rank #1          (serif headline)      |
-#   | ▒ Model A      ──●──     94.4 ▒   Best score by release date       |
-#   | ▒ Model B     ──●──      93.8 ▒   Ship Sense Score, 0–100          |
-#   | ▒ + k more that could rank #1 ▒         ___●●●                     |
-#   |            90       95            __/                              |
+#   | N of M current models could rank #1                (headline)      |
+#   | +-----------------------------+  +-----------------------------+  |
+#   | |▒ Model A     ━━●━━    94.4 ▒|  | Best score by release date   |  |
+#   | |▒ Model B    ━━●━━     93.8 ▒|  | Models still callable, 0–100|  |
+#   | |▒ + k more that could rank #1|  |        ___●●●               |  |
+#   | |          90       95        |  |     __/                     |  |
+#   | +-----------------------------+  +-----------------------------+  |
 #   | version . date . bank . CIs        David Kelly  dkships.github.io  |
 #   +-------------------------------------------------------------------+
 # --------------------------------------------------------------------------- #
@@ -6476,32 +6480,40 @@ CARD_CI_NOTE = "95% intervals"
 CARD_AUTHOR = "David Kelly"
 CARD_URL = "dkships.github.io/ship-sense"
 
-# The page's fonts (_FONT_FACES, docs/fonts/) are embedded in the card, so
-# `make card` rasterizes the same way on any machine: Public Sans for the text,
-# Newsreader for the headline. The fallbacks only matter if a file is missing.
-_CARD_SERIF = "Newsreader,Georgia,'Times New Roman',serif"
-_CARD_SANS = "'Public Sans',Helvetica,Arial,sans-serif"
-_CARD_BG = _TOKENS["paper"]
+# The page's fonts (_CARD_FACES, docs/fonts/) are embedded in the card, so
+# `make card` rasterizes the same way on any machine: Barlow Semi Condensed for
+# every word, B612 for every figure, as on the page's first chart. The
+# fallbacks only matter if a file is missing.
+_CARD_WORDS = "'Barlow Semi Condensed','Arial Narrow',Helvetica,Arial,sans-serif"
+_CARD_FIGURES = "B612,Verdana,sans-serif"
+_CARD_WORD_WEIGHT, _CARD_STRONG_WEIGHT = 500, 600      # the embedded Barlow weights
+_CARD_FIGURE_WEIGHT, _CARD_SCORE_WEIGHT = 400, 700     # and B612's
+_CARD_BG = _PAGE_TOKENS["ground"]
+_CARD_PANEL = _TOKENS["paper"]
 _CARD_INK = _TOKENS["ink"]
 _CARD_MUTED_INK = _TOKENS["muted"]
 _CARD_RULE = _TOKENS["rule"]
 _CARD_BAND = _TOKENS["band"]
+# Gridlines over the band: ink let down, since the grey rule vanishes on yellow.
+_CARD_BAND_RULE_OPACITY = ".14"
 # Models outside the top group, drawn quiet on the chart.
 _CARD_OTHER_DOT = _TOKENS["quiet"]
 
 # Top block: margins, type sizes and baselines (px on the 1200 px card).
 _CARD_PAD = 64
-_CARD_TITLE_PX, _CARD_TITLE_Y = 26, 70
-_CARD_PITCH_PX, _CARD_PITCH_Y = 22, 104
+_CARD_TITLE_PX, _CARD_TITLE_Y = 28, 66
+_CARD_PITCH_PX, _CARD_PITCH_Y = 24, 100
 _CARD_PITCH_GAP = 12                        # title to a pitch that runs on after it
-_CARD_HEAD_PX, _CARD_HEAD_Y = 52, 172
+_CARD_HEAD_PX, _CARD_HEAD_Y = 64, 174
+_CARD_FOOT_PX = 24
 # A mark's centre sits this share of the type size above the baseline.
 _CARD_MIDLINE = 0.35
-# Average glyph advance, in ems: Public Sans measured 0.483 on card copy and
-# Newsreader 500 about 0.45; a little over, since an over-wide estimate only
+# Average glyph advance, in ems, measured on card copy in the embedded faces:
+# Barlow Semi Condensed 600 ran 0.38 to 0.44, and B612 0.49 to 0.65 (its digits
+# are 0.65 wide). Both are set a little over, since an over-wide estimate only
 # costs an early line break and an under-wide one runs text into the chart.
-_CARD_CHAR_EM = 0.52
-_CARD_SERIF_EM = 0.48
+_CARD_CHAR_EM = 0.44
+_CARD_FIGURE_EM = 0.66
 
 # Left column: the top group as interval rows on one scale, on the band.
 _CARD_LEFT_END = 664                        # scores right-align here
@@ -6515,7 +6527,7 @@ _CARD_PLOT_MIN_X, _CARD_PLOT_MAX_X = 336, 420
 _CARD_PLOT_END = 588
 _CARD_TICK_GAP = 30                         # band bottom to the tick labels
 _CARD_MARK_R = 7.5
-_CARD_CI_W = 5
+_CARD_CI_W = 7
 _CARD_SCALE_STEP = 5                        # score points between ticks
 _CARD_FOOT_Y = 600
 # A group this short fills the column down to the chart's plot bottom, in the
@@ -6523,12 +6535,21 @@ _CARD_FOOT_Y = 600
 # _CARD_ROW_PITCH_TALL apart are centred on the band instead.
 _CARD_SHORT_GROUP = 5
 _CARD_ROW_PITCH_TALL = 96
-_CARD_TALL_MARK_R, _CARD_TALL_CI_W = 10.0, 7.0
+_CARD_TALL_MARK_R, _CARD_TALL_CI_W = 10.0, 10.0
+_CARD_TALL_PX = 28                          # a short group's names and scores
 # The §9d note under the muted rows: line pitch and the descent under its last line, in ems.
 _CARD_NOTE_LEAD = 1.3
 _CARD_NOTE_DESCENT = 0.3
 
-# Right column: the chart, no panel box (the page's convention).
+# The two white panels, the page's convention: the rows' panel spans the band's
+# bleed, the chart's the same pad around its plot. Both end under the tick and
+# date labels.
+_CARD_PANEL_RX = 8
+_CARD_PANEL_BOTTOM = 564
+_CARD_PANEL_PAD = 20
+_CARD_ROWS_CLIP = "card-rows-clip"          # rounds the band into its panel's corners
+
+# Right column: the chart, on its panel.
 _CARD_CHART_X = 736
 _CARD_CHART_TITLE_PX, _CARD_CHART_TITLE_Y, _CARD_CHART_UNIT_Y = 24, 236, 266
 _CARD_PLOT_TOP, _CARD_PLOT_BOTTOM = 306, 514
@@ -6552,9 +6573,10 @@ class _TextAnchor(Enum):
 
 
 def _card_text(x: float, y: float, text: str, px: float, ink: str,
-               weight: int = 400, anchor: _TextAnchor = _TextAnchor.START,
-               family: str = _CARD_SANS, tail: str = "") -> str:
-    """One line of card type; `tail` is trusted markup appended inside it."""
+               weight: int = _CARD_WORD_WEIGHT, anchor: _TextAnchor = _TextAnchor.START,
+               family: str = _CARD_WORDS, tail: str = "") -> str:
+    """One line of card type, in the words' face unless told; `tail` is trusted
+    markup appended inside it."""
     return (f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anchor.value}" '
             f'font-family="{family}" font-size="{px:g}" font-weight="{weight}" '
             f'fill="{ink}">{escape(text)}{tail}</text>')
@@ -6565,18 +6587,54 @@ def _card_width(text: str, px: float, em: float = _CARD_CHAR_EM) -> float:
     return len(text) * px * em
 
 
+def _card_figure(x: float, y: float, text: str, px: float, ink: str,
+                 weight: int = _CARD_FIGURE_WEIGHT,
+                 anchor: _TextAnchor = _TextAnchor.START) -> str:
+    """A score, tick or date, in the figures' face."""
+    return _card_text(x, y, text, px, ink, weight, anchor, family=_CARD_FIGURES)
+
+
+def _card_panel(x: float, right: float) -> str:
+    """A white panel from the band's top to under the tick labels."""
+    return (f'<rect x="{x:g}" y="{_CARD_ROWS_TOP}" width="{right - x:g}" '
+            f'height="{_CARD_PANEL_BOTTOM - _CARD_ROWS_TOP}" rx="{_CARD_PANEL_RX}" '
+            f'fill="{_CARD_PANEL}"/>')
+
+
+def _card_rows_panel(band_bottom: float) -> str:
+    """The rows' panel with the band on it, the band's top corners clipped to
+    the panel's."""
+    x = _CARD_PAD - _CARD_BAND_BLEED
+    right = _CARD_LEFT_END + _CARD_BAND_BLEED
+    panel = _card_panel(x, right)
+    return (f'<clipPath id="{_CARD_ROWS_CLIP}">{panel}</clipPath>{panel}'
+            f'<rect x="{x}" y="{_CARD_ROWS_TOP}" width="{right - x}" '
+            f'height="{band_bottom - _CARD_ROWS_TOP}" fill="{_CARD_BAND}" '
+            f'clip-path="url(#{_CARD_ROWS_CLIP})"/>')
+
+
+def _card_band_tick(x: float, band_bottom: float, tick_y: float, tick: int) -> str:
+    """One gridline down the band with its label under it."""
+    return (f'<line x1="{x:.1f}" y1="{_CARD_ROWS_TOP}" x2="{x:.1f}" y2="{band_bottom}" '
+            f'stroke="{_CARD_INK}" stroke-opacity="{_CARD_BAND_RULE_OPACITY}" '
+            f'stroke-width="1.5"/>'
+            + _card_figure(x, tick_y, str(tick), CARD_MIN_FONT_PX, _CARD_MUTED_INK,
+                           anchor=_TextAnchor.MIDDLE))
+
+
 def _card_fonts() -> str:
     """@font-face rules with the card's fonts inlined as data URIs, or nothing
     when the font files are absent (the fallback stacks then apply)."""
     rules = ""
-    for f in _FONT_FACES:
+    for f in _CARD_FACES:
         path = FONT_DIR / f.file
         if not path.exists():
             continue
         data = base64.b64encode(path.read_bytes()).decode("ascii")
+        kind = _font_format(f)
         rules += (f"@font-face{{font-family:'{f.family}';font-style:{f.style.value};"
                   f"font-weight:{f.weight};"
-                  f"src:url(data:font/woff;base64,{data}) format('woff')}}")
+                  f"src:url(data:font/{kind};base64,{data}) format('{kind}')}}")
     return f"<style>{rules}</style>" if rules else ""
 
 
@@ -6585,7 +6643,7 @@ def _card_avail(label: str | None) -> str:
     if not label:
         return ""
     return (f'<tspan dx="8" font-size="{CARD_MIN_FONT_PX}" font-style="italic" '
-            f'font-weight="400" fill="{_CARD_MUTED_INK}">{label}</tspan>')
+            f'font-weight="{_CARD_WORD_WEIGHT}" fill="{_CARD_MUTED_INK}">{label}</tspan>')
 
 
 def _first_line(first: tuple[dict, list[dict]], n_models: int) -> str:
@@ -6644,12 +6702,11 @@ class _CardRowStyle:
 
 
 def _card_row_style(short: bool) -> _CardRowStyle:
-    """A full group at the card's smallest type; a short one a step up (names
-    at the chart title's 24, scores at the title's 26), marks in proportion."""
+    """A full group at the card's smallest type; a short one a step up
+    (_CARD_TALL_PX), marks in proportion."""
     if not short:
         return _CardRowStyle(CARD_MIN_FONT_PX, CARD_MIN_FONT_PX, _CARD_MARK_R, _CARD_CI_W)
-    return _CardRowStyle(_CARD_CHART_TITLE_PX, _CARD_TITLE_PX, _CARD_TALL_MARK_R,
-                         _CARD_TALL_CI_W)
+    return _CardRowStyle(_CARD_TALL_PX, _CARD_TALL_PX, _CARD_TALL_MARK_R, _CARD_TALL_CI_W)
 
 
 def _card_scale(shown: list[dict], name_px: float) -> _CardScale:
@@ -6671,25 +6728,25 @@ class _RowTone(str, Enum):
 
 def _card_row(r: dict, cy: float, scale: _CardScale, amap: dict[str, str],
               st: _CardRowStyle, tone: _RowTone = _RowTone.FULL) -> str:
-    """Name (with any pre-release tag), the 95% interval as a bar on the shared
-    scale with the lab's mark at the score, and the score. The exact interval
-    is the row's tooltip. A muted row draws its words in the muted ink and its
-    interval fainter."""
+    """Name (with any pre-release tag), the 95% interval as an ink bar on the
+    shared scale with the lab's mark at the score, and the score: the page's
+    first chart, row for row. The exact interval is the row's tooltip. A muted
+    row draws its words in the muted ink and its interval fainter."""
     s = r["score"]
-    color = _provider_color(r.get("provider"))
     ink = _CARD_MUTED_INK if tone is _RowTone.MUTED else _CARD_INK
-    opacity = ".35" if tone is _RowTone.MUTED else ".55"
+    opacity = ".35" if tone is _RowTone.MUTED else "1"
     return (f'<g><title>{escape(r["label"])} {s["value"]:.1f} '
             f'[{s["lo"]:.1f}–{s["hi"]:.1f}]</title>'
             + _card_text(_CARD_PAD, cy + st.name_px * _CARD_MIDLINE, r["label"], st.name_px,
-                         ink, 500, tail=_card_avail(amap.get(r["name"])))
+                         ink, _CARD_STRONG_WEIGHT, tail=_card_avail(amap.get(r["name"])))
             + f'<line x1="{scale.x(s["lo"]):.1f}" y1="{cy:.1f}" x2="{scale.x(s["hi"]):.1f}" '
-              f'y2="{cy:.1f}" stroke="{color}" stroke-width="{st.ci_w:g}" '
-              f'stroke-linecap="round" stroke-opacity="{opacity}"/>'
+              f'y2="{cy:.1f}" stroke="{_CARD_INK}" stroke-width="{st.ci_w:g}" '
+              f'stroke-linecap="butt" stroke-opacity="{opacity}"/>'
             + _literal_tokens(_svg_mark(r.get("provider"), scale.x(s["value"]), cy,
-                                        st.mark_r, ring=_CARD_BAND))
-            + _card_text(_CARD_LEFT_END, cy + st.score_px * _CARD_MIDLINE, f'{s["value"]:.1f}',
-                         st.score_px, ink, 600, _TextAnchor.END)
+                                        st.mark_r, ring=_CARD_PANEL))
+            + _card_figure(_CARD_LEFT_END, cy + st.score_px * _CARD_MIDLINE,
+                           f'{s["value"]:.1f}', st.score_px, ink, _CARD_SCORE_WEIGHT,
+                           _TextAnchor.END)
             + '</g>')
 
 
@@ -6748,16 +6805,10 @@ def _card_rows(group: list[dict], note: tuple[str, ...] = (), muted: list[dict] 
     st = _card_row_style(short)
     scale = _card_scale(shown, st.name_px)
 
-    out = (f'<rect x="{_CARD_PAD - _CARD_BAND_BLEED}" y="{_CARD_ROWS_TOP}" '
-           f'width="{_CARD_LEFT_END - _CARD_PAD + 2 * _CARD_BAND_BLEED}" '
-           f'height="{band_bottom - _CARD_ROWS_TOP}" fill="{_CARD_BAND}"/>')
+    out = _card_rows_panel(band_bottom)
     first = _CARD_SCALE_STEP * math.ceil(scale.lo / _CARD_SCALE_STEP)
     for t in range(first, int(scale.hi) + 1, _CARD_SCALE_STEP):
-        x = scale.x(t)
-        out += (f'<line x1="{x:.1f}" y1="{_CARD_ROWS_TOP}" x2="{x:.1f}" y2="{band_bottom}" '
-                f'stroke="{_CARD_RULE}" stroke-width="1.5"/>'
-                + _card_text(x, tick_y, str(t), CARD_MIN_FONT_PX,
-                             _CARD_MUTED_INK, anchor=_TextAnchor.MIDDLE))
+        out += _card_band_tick(scale.x(t), band_bottom, tick_y, t)
 
     amap = availability()
     # Rows held to the tall pitch sit centred on the band.
@@ -6767,7 +6818,8 @@ def _card_rows(group: list[dict], note: tuple[str, ...] = (), muted: list[dict] 
                    for i, r in enumerate(shown))
     y = top + len(shown) * pitch + CARD_MIN_FONT_PX * _CARD_MIDLINE
     for i, text in enumerate(tail):
-        out += _card_text(_CARD_PAD, y + i * pitch, text, CARD_MIN_FONT_PX, _CARD_MUTED_INK, 600)
+        out += _card_text(_CARD_PAD, y + i * pitch, text, CARD_MIN_FONT_PX, _CARD_MUTED_INK,
+                          _CARD_STRONG_WEIGHT)
     return out
 
 
@@ -6781,16 +6833,10 @@ def _card_rows_muted(group: list[dict], note: tuple[str, ...], muted: list[dict]
     pitch, band_bottom, tick_y, top = _card_muted_geom(len(rows), len(note), st, short)
     scale = _two_ticks(_card_scale(rows, st.name_px))
 
-    out = (f'<rect x="{_CARD_PAD - _CARD_BAND_BLEED}" y="{_CARD_ROWS_TOP}" '
-           f'width="{_CARD_LEFT_END - _CARD_PAD + 2 * _CARD_BAND_BLEED}" '
-           f'height="{band_bottom - _CARD_ROWS_TOP}" fill="{_CARD_BAND}"/>')
+    out = _card_rows_panel(band_bottom)
     first = _CARD_SCALE_STEP * math.ceil(scale.lo / _CARD_SCALE_STEP)
     for tick in range(first, int(scale.hi) + 1, _CARD_SCALE_STEP):
-        x = scale.x(tick)
-        out += (f'<line x1="{x:.1f}" y1="{_CARD_ROWS_TOP}" x2="{x:.1f}" y2="{band_bottom}" '
-                f'stroke="{_CARD_RULE}" stroke-width="1.5"/>'
-                + _card_text(x, tick_y, str(tick), CARD_MIN_FONT_PX,
-                             _CARD_MUTED_INK, anchor=_TextAnchor.MIDDLE))
+        out += _card_band_tick(scale.x(tick), band_bottom, tick_y, tick)
 
     amap = availability()
     for i, r in enumerate(rows):
@@ -6800,7 +6846,7 @@ def _card_rows_muted(group: list[dict], note: tuple[str, ...], muted: list[dict]
     y = top + (len(rows) - 0.5) * pitch + CARD_MIN_FONT_PX * (1 + _CARD_MIDLINE)
     for i, text in enumerate(note):
         out += _card_text(_CARD_PAD, y + i * CARD_MIN_FONT_PX * _CARD_NOTE_LEAD, text,
-                          CARD_MIN_FONT_PX, _CARD_MUTED_INK, 600)
+                          CARD_MIN_FONT_PX, _CARD_MUTED_INK, _CARD_STRONG_WEIGHT)
     return out
 
 
@@ -6857,20 +6903,21 @@ def _card_head(line: str) -> str:
     (two balanced lines), so nothing below moves. The headline is set smaller
     (never under CARD_MIN_FONT_PX) when a longer line would not fit."""
     room = CARD_W - 2 * _CARD_PAD
-    fit = room / max(1, len(line) * _CARD_SERIF_EM)
+    fit = room / max(1, len(line) * _CARD_CHAR_EM)
     head_px = max(CARD_MIN_FONT_PX, min(_CARD_HEAD_PX, math.floor(fit)))
-    headline = _card_text(_CARD_PAD, _CARD_HEAD_Y, line, head_px, _CARD_INK, 500,
-                          family=_CARD_SERIF)
+    headline = _card_text(_CARD_PAD, _CARD_HEAD_Y, line, head_px, _CARD_INK,
+                          _CARD_STRONG_WEIGHT)
     if _card_width(CARD_PITCH, _CARD_PITCH_PX) <= room:
-        return (_card_text(_CARD_PAD, _CARD_TITLE_Y, CARD_TITLE, _CARD_TITLE_PX, _CARD_INK, 600)
+        return (_card_text(_CARD_PAD, _CARD_TITLE_Y, CARD_TITLE, _CARD_TITLE_PX, _CARD_INK,
+                           _CARD_STRONG_WEIGHT)
                 + _card_text(_CARD_PAD, _CARD_PITCH_Y, CARD_PITCH, _CARD_PITCH_PX,
                              _CARD_MUTED_INK)
                 + headline)
     first, second = _pitch_split(CARD_PITCH, room)
-    run_on = (f'<tspan dx="{_CARD_PITCH_GAP}" font-size="{_CARD_PITCH_PX}" font-weight="400" '
-              f'fill="{_CARD_MUTED_INK}">{escape(first)}</tspan>')
-    return (_card_text(_CARD_PAD, _CARD_TITLE_Y, CARD_TITLE, _CARD_TITLE_PX, _CARD_INK, 600,
-                       tail=run_on)
+    run_on = (f'<tspan dx="{_CARD_PITCH_GAP}" font-size="{_CARD_PITCH_PX}" '
+              f'font-weight="{_CARD_WORD_WEIGHT}" fill="{_CARD_MUTED_INK}">{escape(first)}</tspan>')
+    return (_card_text(_CARD_PAD, _CARD_TITLE_Y, CARD_TITLE, _CARD_TITLE_PX, _CARD_INK,
+                       _CARD_STRONG_WEIGHT, tail=run_on)
             + _card_text(_CARD_PAD, _CARD_PITCH_Y, second, _CARD_PITCH_PX, _CARD_MUTED_INK)
             + headline)
 
@@ -6899,21 +6946,21 @@ def _card_axes_svg(ax: _CardAxes) -> str:
         y = ax.y(v)
         out += (f'<line x1="{_CARD_PLOT_LEFT}" y1="{y:.1f}" x2="{_CARD_PLOT_RIGHT}" '
                 f'y2="{y:.1f}" stroke="{_CARD_RULE}" stroke-width="1.5"/>'
-                + _card_text(_CARD_PLOT_LEFT - 10, y + CARD_MIN_FONT_PX * _CARD_MIDLINE,
-                             _prog_tick(v, progression.Metric.SCORE), CARD_MIN_FONT_PX,
-                             _CARD_MUTED_INK, anchor=_TextAnchor.END))
+                + _card_figure(_CARD_PLOT_LEFT - 10, y + CARD_MIN_FONT_PX * _CARD_MIDLINE,
+                               _prog_tick(v, progression.Metric.SCORE), CARD_MIN_FONT_PX,
+                               _CARD_MUTED_INK, anchor=_TextAnchor.END))
     out += (f'<line x1="{_CARD_PLOT_LEFT}" y1="{_CARD_PLOT_BOTTOM}" x2="{_CARD_PLOT_RIGHT}" '
             f'y2="{_CARD_PLOT_BOTTOM}" stroke="{_CARD_MUTED_INK}" stroke-width="1.5"/>')
 
     # A label near the chart edge slides inward instead of spilling out of it.
     for when, label in progression.frame_month_ticks(ax.frame, _CARD_DATE_TICKS):
         x = ax.x(when)
-        half = _card_width(label, CARD_MIN_FONT_PX) / 2
+        half = _card_width(label, CARD_MIN_FONT_PX, _CARD_FIGURE_EM) / 2
         tx = min(max(x, _CARD_INNER_LEFT + half), _CARD_INNER_RIGHT - half)
         out += (f'<line x1="{x:.1f}" y1="{_CARD_PLOT_BOTTOM}" x2="{x:.1f}" '
                 f'y2="{_CARD_PLOT_BOTTOM + 6}" stroke="{_CARD_MUTED_INK}" stroke-width="1.5"/>'
-                + _card_text(tx, _CARD_PLOT_BOTTOM + _CARD_DATE_GAP, label, CARD_MIN_FONT_PX,
-                             _CARD_MUTED_INK, anchor=_TextAnchor.MIDDLE))
+                + _card_figure(tx, _CARD_PLOT_BOTTOM + _CARD_DATE_GAP, label, CARD_MIN_FONT_PX,
+                               _CARD_MUTED_INK, anchor=_TextAnchor.MIDDLE))
     return out
 
 
@@ -6923,7 +6970,7 @@ def _card_marks(points: list[progression.Point], ax: _CardAxes) -> str:
     and a few points, so lab marks only pile up; the rows beside it name them."""
     metric = progression.Metric.SCORE
     return "".join(f'<circle cx="{ax.x(p.released):.1f}" cy="{ax.y(p.value(metric)):.1f}" '
-                   f'r="{_CARD_DOT_R:g}" fill="{_CARD_OTHER_DOT}" stroke="{_CARD_BG}" '
+                   f'r="{_CARD_DOT_R:g}" fill="{_CARD_OTHER_DOT}" stroke="{_CARD_PANEL}" '
                    f'stroke-width="1.25"/>' for p in points)
 
 
@@ -6931,7 +6978,7 @@ def _card_line_ends(steps: list[progression.Point], ax: _CardAxes) -> str:
     """Ink dots on the first and newest best, the two scores the chart prints."""
     metric = progression.Metric.SCORE
     return "".join(f'<circle cx="{ax.x(p.released):.1f}" cy="{ax.y(p.value(metric)):.1f}" '
-                   f'r="{_CARD_END_DOT_R:g}" fill="{_CARD_INK}" stroke="{_CARD_BG}" '
+                   f'r="{_CARD_END_DOT_R:g}" fill="{_CARD_INK}" stroke="{_CARD_PANEL}" '
                    f'stroke-width="2"/>' for p in {steps[0].name: steps[0],
                                                   steps[-1].name: steps[-1]}.values())
 
@@ -6964,8 +7011,9 @@ def _card_values(points: list[progression.Point], steps: list[progression.Point]
             out += (f'<line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" '
                     f'stroke="{_CARD_MUTED_INK}" stroke-width="1.5"/>')
         out += (f'<text x="{lab.x:.1f}" y="{lab.y:.1f}" text-anchor="{lab.anchor.value}" '
-                f'font-family="{_CARD_SANS}" font-size="{CARD_MIN_FONT_PX}" font-weight="600" '
-                f'fill="{_CARD_INK}" stroke="{_CARD_BG}" stroke-width="4" '
+                f'font-family="{_CARD_FIGURES}" font-size="{CARD_MIN_FONT_PX}" '
+                f'font-weight="{_CARD_SCORE_WEIGHT}" '
+                f'fill="{_CARD_INK}" stroke="{_CARD_PANEL}" stroke-width="4" '
                 f'paint-order="stroke">{escape(lab.text)}</text>')
     return out
 
@@ -6991,8 +7039,9 @@ def _card_progress(runs: list[dict]) -> str:
     path = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in corners)
     return (
         '<g id="card-progress">'
+        + _card_panel(_CARD_INNER_LEFT - _CARD_PANEL_PAD, _CARD_INNER_RIGHT + _CARD_PANEL_PAD)
         + _card_text(_CARD_INNER_LEFT, _CARD_CHART_TITLE_Y, CARD_CHART_TITLE,
-                     _CARD_CHART_TITLE_PX, _CARD_INK, 600)
+                     _CARD_CHART_TITLE_PX, _CARD_INK, _CARD_STRONG_WEIGHT)
         + _card_text(_CARD_INNER_LEFT, _CARD_CHART_UNIT_Y, CARD_CHART_UNIT,
                      CARD_MIN_FONT_PX, _CARD_MUTED_INK)
         + _card_axes_svg(ax) + band
@@ -7011,12 +7060,13 @@ def _card_footer(run: dict) -> str:
     n_items = run["bank"].get("n_items")
     facts = [run.get("version"), when.isoformat() if when else None,
              CARD_BANK_NOTE.format(n=n_items) if n_items else None, CARD_CI_NOTE]
-    credit = (f'<tspan fill="{_CARD_MUTED_INK}" font-weight="400">{escape(CARD_AUTHOR)}'
-              f'</tspan><tspan dx="12">')
+    credit = (f'<tspan fill="{_CARD_MUTED_INK}" font-weight="{_CARD_WORD_WEIGHT}">'
+              f'{escape(CARD_AUTHOR)}</tspan><tspan dx="12">')
     return (_card_text(_CARD_PAD, _CARD_FOOT_Y, " · ".join(f for f in facts if f),
-                       CARD_MIN_FONT_PX, _CARD_MUTED_INK)
+                       _CARD_FOOT_PX, _CARD_MUTED_INK)
             + f'<text x="{CARD_W - _CARD_PAD}" y="{_CARD_FOOT_Y}" text-anchor="end" '
-              f'font-family="{_CARD_SANS}" font-size="{CARD_MIN_FONT_PX}" font-weight="500" '
+              f'font-family="{_CARD_WORDS}" font-size="{_CARD_FOOT_PX}" '
+              f'font-weight="{_CARD_STRONG_WEIGHT}" '
               f'fill="{_CARD_INK}">{credit}{escape(CARD_URL)}</tspan></text>')
 
 

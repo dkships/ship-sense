@@ -219,12 +219,11 @@ def test_rows_are_hidden_only_when_the_script_can_show_them():
 
 # --- Fonts -------------------------------------------------------------------
 
-def test_page_fonts_are_a_list_apart_from_the_cards():
-    card = {f.file for f in lb._FONT_FACES}
+def test_the_card_shares_the_pages_faces_and_the_charts_keep_theirs():
     own = {f.file for f in lb._PAGE_FACES}
-    assert own and not own & card
-    assert {f.family for f in lb._FONT_FACES} == {"Newsreader", "Public Sans"}
-    assert set(lb._CHART_FACES) <= set(lb._FONT_FACES)
+    assert own and lb._CARD_FACES == lb._PAGE_FACES
+    assert {f.family for f in lb._CHART_FACES} == {"Public Sans"}
+    assert not own & {f.file for f in lb._CHART_FACES}
     for name in own:
         assert (lb.DOCS / "fonts" / name).read_bytes()[:4] == b"wOF2", name
 
