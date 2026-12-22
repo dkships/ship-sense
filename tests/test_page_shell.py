@@ -8,7 +8,7 @@ import pytest
 
 from src import leaderboard as lb
 
-SECTION_IDS = ("limits", "measure", "leaderboard", "record", "progress", "previews",
+SECTION_IDS = ("limits", "measure", "leaderboard", "progress", "record", "previews",
                "generations", "headtohead", "weights", "history")
 FOLDED_IDS = ("previews", "generations", "headtohead", "weights", "history")
 
@@ -41,7 +41,7 @@ def _words(text: str) -> str:
 
 
 def _readme() -> str:
-    return _words((lb.ROOT / "README.md").read_text())
+    return _words(lb.BOARD_DOC.read_text())
 
 
 # --- Order, folds and parts --------------------------------------------------
@@ -59,12 +59,13 @@ def test_each_part_is_on_the_page_once(page):
     measure = _section(page, "measure")
     assert (measure.index("Targets sycophancy") < measure.index("A Restraint example")
             < measure.index("The <b>Ship Sense Score</b>"))
-    assert (page.index('<section id="leaderboard">') < page.index('<section id="record"')
-            < page.index('<section id="progress">'))
+    assert (page.index('<section id="leaderboard">') < page.index('<section id="progress">')
+            < page.index('<section id="record"'))
+    assert page.count('<div class="grow" id="growth">') == 1
 
 
 def test_part_styles_and_scripts_ship(page):
-    for part in (lb.page_dial, lb.page_case, lb.page_record):
+    for part in (lb.page_dial, lb.page_case, lb.page_record, lb.page_growth):
         assert part.CSS in page, part.__name__
     assert f"<script>{lb.page_case.JS}</script>" in page
 
@@ -127,7 +128,7 @@ def test_trust_sentences_are_the_limitations(sentence):
 
 def test_the_lower_bar_heading_is_in_a_public_document():
     docs = " ".join(_words((lb.ROOT / name).read_text())
-                    for name in ("README.md", "BENCHMARK_CARD.md"))
+                    for name in ("LEADERBOARD.md", "BENCHMARK_CARD.md"))
     assert _words(lb.TRUST_READER_HEAD) in docs
 
 

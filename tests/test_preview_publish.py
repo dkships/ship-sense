@@ -235,7 +235,7 @@ def test_phone_rules_keep_the_verdict_column():
 
 # --- Drift: committed surfaces match the committed previews.json --------------------------------
 def test_readme_previews_block_matches_previews_json():
-    text = lb.README.read_text()
+    text = lb.BOARD_DOC.read_text()
     assert lb.README_PREVIEWS_START in text and lb.README_PREVIEWS_END in text
     block = text.split(lb.README_PREVIEWS_START)[1].split(lb.README_PREVIEWS_END)[0]
     expected = lb.current_previews_md()

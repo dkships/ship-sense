@@ -290,6 +290,7 @@ def test_readme_block_points_to_the_progress_chart():
 def test_write_pages_writes_and_clears_the_progress_svg(tmp_path, monkeypatch):
     monkeypatch.setattr(lb, "DOCS", tmp_path / "docs")
     monkeypatch.setattr(lb, "README", tmp_path / "README.md")
+    monkeypatch.setattr(lb, "BOARD_DOC", tmp_path / "LEADERBOARD.md")
     lb.write_pages(_ledger())
     assert (tmp_path / "docs" / "progression.svg").exists()
     # A board with nothing to plot leaves no stale chart behind.
@@ -310,7 +311,7 @@ def test_page_puts_the_limits_first_then_the_board():
     views. The jump links follow the sections' order."""
     html = lb.render_html(_ledger())
     sections = re.findall(r'<section id="([\w-]+)"', html)
-    assert sections[:5] == ["limits", "measure", "leaderboard", "record", "progress"]
+    assert sections[:5] == ["limits", "measure", "leaderboard", "progress", "record"]
     assert html.index('<header class="hero">') < html.index('<section id="limits"')
     nav = html.split('<nav class="jump"')[1].split("</nav>")[0]
     assert re.findall(r'<a href="#([\w-]+)">', nav) == sections

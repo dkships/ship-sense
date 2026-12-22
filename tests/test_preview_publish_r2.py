@@ -469,7 +469,7 @@ def test_readme_block_is_v48s_without_round_two_file(monkeypatch, tmp_path):
 
 
 def test_committed_readme_block_matches_the_committed_data():
-    readme = lb.README.read_text()
+    readme = lb.BOARD_DOC.read_text()
     block = readme.split(lb.README_PREVIEWS_START)[1].split(lb.README_PREVIEWS_END)[0]
     assert block.strip("\n") == lb.current_previews_md().strip("\n")
 

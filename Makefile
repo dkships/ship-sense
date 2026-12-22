@@ -11,7 +11,7 @@ TRACK ?=
 CASES ?=
 MAX_TOKENS ?=
 
-.PHONY: previews require-models require-track preview-live preview-batch-prepare preview-batch-submit preview-batch-status preview-batch-fetch preview-grade preview-gates preview-report preview-complete venv install install-live test sample live batch-prepare complete-check finalize refresh report pairwise regrade leaderboard card kappa bank-audit publish-check export-public gates
+.PHONY: test-fast growth previews require-models require-track preview-live preview-batch-prepare preview-batch-submit preview-batch-status preview-batch-fetch preview-grade preview-gates preview-report preview-complete venv install install-live test sample live batch-prepare complete-check finalize refresh report pairwise regrade leaderboard card kappa bank-audit publish-check export-public gates
 # Headless Chrome (any channel) for SVG -> PNG share-card conversion.
 CHROME ?= $(shell ls "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
         "/Applications/Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta" \
@@ -33,6 +33,16 @@ install-live: install
 
 test:
 	$(PY) -m pytest -q
+
+# The same suite in several processes.
+test-fast:
+	$(PY) scripts/test_parallel.py
+
+# The trend charts' data, from saved answers (no API spend). Name every run folder of
+# the current board, oldest first: make growth GROWTH_RUNS="outputs/A outputs/B"
+growth:
+	$(PY) -m src.growth $(foreach run,$(GROWTH_RUNS),--run-dir $(run) --word-match-dir $(run)-alias)
+	$(PY) -m src.leaderboard --render-only
 
 # No API spend: deterministic mock run + report on the synthetic example items.
 sample:
