@@ -353,10 +353,13 @@ def test_page_and_readme_show_later_rows_after_the_round(world, tmp_path, monkey
     html, block = lb.current_previews_section(), lb.current_previews_md()
     note = lb._r2_later_note(data)
     assert "Mock (strong) was added after this round" in note and "round's own 1 model" in note
-    for text in (html, block):
+    # In each table the later row follows the round's own; the page's note
+    # stands once, above the tables it applies to.
+    for text in (html.split("<table", 1)[1], block):
         assert text.index("Mock (weak)") < text.index("Mock (strong)")
     assert html.count(f'<span class="cov">{lb.PREVIEW_R2_LATER_MARK}</span>') == 2
-    assert html.count(escape(note)) == 2
+    assert html.count(escape(note)) == 1
+    assert html.index(escape(note)) < html.index('<div class="ptrack"')
     assert block.count(lb.PREVIEW_R2_LATER_MD) == 1 and note in block
     cases = [c for t, f in ((Track.CLAIMCHECK, None), (Track.FORECAST, None), (Track.FORECAST, r2.LIVE_FOLDER))
              for c in preview.load_cases(t, CaseScope.ALL, root=root, folder=f)]
@@ -563,7 +566,7 @@ def test_page_and_readme_mark_a_round_model_that_left(world, tmp_path, monkeypat
     assert block.count(lb.PREVIEW_R2_GONE_MD) == 1
     assert html.count(f'<span class="cov">{lb.PREVIEW_R2_GONE_MARK}</span>') == 2
     note = lb._r2_gone_note(data)
-    assert "Mock (weak)" in note and note in block and html.count(escape(note)) == 2
+    assert "Mock (weak)" in note and note in block and html.count(escape(note)) == 1
 
 
 def test_no_round_model_left_means_no_gone_note():

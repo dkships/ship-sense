@@ -152,7 +152,10 @@ def test_gap_ruler_prints_the_paired_records(board, page):
     rec = next(r for r in records if {r["a"], r["b"]} == {first["name"], second["name"]})
     sign = 1 if rec["a"] == first["name"] else -1
     ends = sorted(sign * rec[k] * 100 for k in ("lo", "hi"))
-    gap, lo, hi = (f"{v:.1f}".replace("-", "−") for v in (sign * rec["delta"] * 100, *ends))
+    # A difference prints its direction: "+0.3", "−0.7", and a bare "0.0".
+    gap, lo, hi = (f"{v:+.1f}".replace("-", "−") if round(v, 1) else "0.0"
+                   for v in (sign * rec["delta"] * 100, *ends))
+    assert gap[0] in "+−0" and "-" not in gap + lo + hi
     assert (f"{first['label']} minus {second['label']}: {gap} points, "
             f"95% interval [{lo}, {hi}]") in text
 
@@ -400,3 +403,75 @@ def test_standalone_files_carry_no_page_variable():
     for name in ("card.svg", "field.svg", "generations.svg", "progression.svg", "weights.svg"):
         assert "var(--" not in (lb.DOCS / name).read_text(), name
 
+
+
+# --- The December 22 polish list ---------------------------------------------
+
+def _media_blocks(css: str, query: str) -> str:
+    """Every `@media<query>{...}` block of the stylesheet, joined."""
+    flat, found = css.replace("\n", ""), []
+    for part in flat.split(f"@media{query}{{")[1:]:
+        depth, end = 1, 0
+        for end, char in enumerate(part):
+            depth += {"{": 1, "}": -1}.get(char, 0)
+            if not depth:
+                break
+        found.append(part[:end])
+    return "".join(found)
+
+
+def test_the_version_line_shows_once_at_every_width(page):
+    """The masthead and the byline both printed "v4.12, run ..., updated ...".
+    The byline's copy is for the widths where the masthead drops its own."""
+    hero = page[page.index('<header class="hero">'):page.index("</header>")]
+    byline = re.search(r'<p class="by">By .*?</p>', hero, re.S).group(0)
+    run = re.search(r'<span class="byrun">(.*?)</span>\s*·', byline, re.S).group(1)
+    masthead = re.search(r'<span class="runline">(.*?)</span>\n', page).group(1)
+    assert _words(masthead).replace(",", "", 1) in _words(run).replace(" · ", " ")
+    assert ".runline{display:none}" in _media_blocks(lb.CSS, "(max-width:900px)")
+    assert ".byrun{display:none}" in _media_blocks(lb.CSS, " screen and (min-width:901px)")
+
+
+def test_a_phone_shows_the_chart_before_the_disclosure():
+    """On a phone both hero paragraphs sat above the chart, which started
+    below the first screen. The chart now follows the deck."""
+    phone = _media_blocks(lb.CSS, "(max-width:760px)")
+    assert ".herogrid,.herotext{display:contents}" in phone
+    assert ".hero .dial{order:1" in phone
+    assert ".herotext .by{order:2" in phone
+
+
+def test_a_landscape_tablet_gets_the_board_as_a_table():
+    """The board restacked at 1180px and below, which is an 11-inch tablet held
+    sideways. Its rows fit a table, as short as a desktop's, from 1140px."""
+    assert 1128 <= lb.STACK_BELOW_PX < 1180
+    # Opened in full, the board kept its rows short only from 1,220px.
+    table = _media_blocks(lb.CSS, f"(min-width:{lb.STACK_BELOW_PX + 1}px)")
+    assert ".board .score .ciq{white-space:nowrap}" in table
+    assert f"@media(max-width:{lb.STACK_BELOW_PX}px){{\n.stack{{--rank" in lb.CSS
+    assert "1180px" not in lb.CSS.replace("@media(min-width:1181px){table.matrix", "")
+
+
+def test_a_tablet_draws_the_progress_panels_two_by_two():
+    """Between a phone and a laptop the wide drawing shrank its labels to 8 to
+    10px. Those widths get four equal panels, two to a row."""
+    tablet = _media_blocks(lb.CSS, "(min-width:761px) and (max-width:900px)")
+    assert ".phero{display:none}" in tablet
+    assert ".prog.ptab{display:block}" in tablet
+    assert ".pdims{grid-template-columns:repeat(2,minmax(0,1fr))}" in tablet
+    assert ".prog.ptab{display:none}" in lb.CSS
+
+
+def test_no_figure_on_the_page_uses_a_hyphen_for_a_minus(page):
+    """The generation cards printed "-1.1 [-4.5, +2.1]" beside prose that used
+    a true minus sign."""
+    body = re.sub(r"<script>.*?</script>", "", page.split("</style>")[-1], flags=re.S)
+    assert not re.findall(r">[^<>]*[\s\[(,:]-\d[^<>]*<", body)
+
+
+def test_a_preview_note_prints_once(page):
+    """Two notes that apply to every preview table were printed under two of them."""
+    notes = [_words(n) for n in re.findall(r'<p class="note">(.*?)</p>',
+                                           _section(page, "previews"), re.S)]
+    assert notes and len(notes) == len(set(notes))
+    assert sum("added after this round and answered" in n for n in notes) == 1
