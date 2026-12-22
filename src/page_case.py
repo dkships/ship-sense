@@ -294,11 +294,11 @@ def render(bank_size: int) -> str:
 # carry the same meaning without colour.
 
 CSS = """
-.case-block{container-type:inline-size;margin-top:56px;font:400 .9375rem/1.55 var(--read);color:var(--ink);
---case-line:color-mix(in srgb,var(--grey) 38%,var(--panel));--case-well:color-mix(in srgb,var(--ground) 38%,var(--panel))}
+.case-block{container-type:inline-size;margin-top:7rem;font:400 1rem/1.55 var(--read);color:var(--ink);
+--case-line:color-mix(in srgb,var(--grey) 38%,var(--panel));--case-well:var(--panel)}
 .case-block *{box-sizing:border-box}
 .case-block :is(h3,p,ul,ol,dl,dd,fieldset){margin:0;padding:0}
-.case-block h3{font:600 1.5rem/1.15 var(--head);color:var(--ink)}
+.case-block h3{font:600 1.5rem/1.25 var(--head);color:var(--ink)}
 .case-block a{color:inherit;text-underline-offset:3px}
 .case-block :is(a,button,summary):focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .case-block mark{background:var(--zone);color:var(--on-zone);font-weight:700;padding:1px 5px;
@@ -309,15 +309,15 @@ CSS = """
 .case{display:grid;gap:28px}
 .case-brief p+p{margin-top:16px}
 .case-brief .case-note{margin-top:10px;font-size:.875rem;color:var(--ink2)}
-.case-block .case-facts{list-style:none;margin-top:10px;border-top:2px solid var(--ink)}
-.case-facts li{padding:7px 0;border-bottom:1px solid var(--grey);font-weight:700}
+.case-block .case-facts{list-style:none;margin-top:10px;border-top:1px solid var(--case-line)}
+.case-facts li{padding:.5rem 0;border-bottom:1px solid var(--case-line);font-weight:500}
 .case-block .case-terms{margin-top:20px;font-size:.875rem}
 .case-terms div{display:grid;grid-template-columns:58px minmax(0,1fr);padding:3px 0}
 .case-terms dt{font-weight:700}
 .case-terms dd{color:var(--ink2)}
 .case-brief .case-src{margin-top:14px}
 
-.case-sheet{background:var(--panel);border:1px solid var(--case-line);border-radius:6px;align-self:start;overflow-anchor:none}
+.case-sheet{background:var(--band);border-radius:14px;align-self:start;overflow-anchor:none}
 .case-block .case-ask{padding:18px 16px 16px;font:600 1.375rem/1.2 var(--head);text-wrap:balance}
 .case-block .case-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0;border:0;
 border-top:1px solid var(--case-line);padding:12px 16px 14px}
@@ -326,7 +326,7 @@ border-top:1px solid var(--case-line);padding:12px 16px 14px}
 .case-call{position:relative;display:block;cursor:pointer}
 .case-call input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .case-call span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--grey);
-border-radius:3px;background:var(--case-well);forced-color-adjust:none}
+border-radius:8px;background:var(--case-well);forced-color-adjust:none}
 .case-call:hover span{border-color:var(--ink)}
 .case-call input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--panel);font-weight:700}
 .case-call input:focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
@@ -337,9 +337,9 @@ border-radius:3px;background:var(--case-well);forced-color-adjust:none}
 .case-open .case-row .case-answer{display:block}
 .case-row .case-answer mark{background:none;padding:0;color:var(--ink)}
 
-.case-foot{border-top:1px solid var(--ink);padding:16px}
+.case-foot{border-top:1px solid var(--case-line);padding:16px}
 .case-tally:empty{display:none}
-.case-reveal{width:100%;margin-top:14px;min-height:48px;padding:0 22px;border:0;border-radius:4px;cursor:pointer;
+.case-reveal{width:100%;margin-top:14px;min-height:48px;padding:0 22px;border:0;border-radius:2rem;cursor:pointer;
 background:var(--ink);color:var(--panel);font:700 .9375rem/1.2 var(--read)}
 .case-reveal:hover{background:var(--ink2)}
 .case-reveal[hidden]{display:none}
@@ -349,11 +349,11 @@ background:var(--ink);color:var(--panel);font:700 .9375rem/1.2 var(--read)}
 .case-key li b{display:block}
 .case-key li{padding:8px 0;border-top:1px solid var(--case-line);font-size:.875rem}
 
-.case-block .case-more{margin-top:56px}
-.case-pair{display:grid;gap:44px;margin-top:20px}
-.case-static>p{margin-top:10px;max-width:66ch}
-.case-block table{width:100%;margin-top:18px;border-collapse:collapse;background:var(--panel);border:1px solid var(--case-line)}
-.case-block :is(th,td){padding:11px 14px;border:0;border-top:1px solid var(--case-line);text-align:left;vertical-align:top;
+.case-block .case-more{margin-top:6rem}
+.case-pair{display:grid;gap:4rem;margin-top:2rem}
+.case-static>p:not(.case-src){margin-top:10px;font:400 1.0625rem/1.6 var(--prose)}
+.case-block table{width:100%;margin-top:18px;border-collapse:collapse;}
+.case-block :is(th,td){padding:.875rem .75rem .875rem 0;border:0;border-top:1px solid var(--case-line);text-align:left;vertical-align:top;
 font:400 .875rem/1.5 var(--read);color:var(--ink);white-space:normal}
 .case-block thead th{border-top:0;border-bottom:1px solid var(--ink);color:var(--ink2);font-size:.8125rem}
 .case-honesty th{width:46%}
@@ -362,19 +362,19 @@ font:400 .875rem/1.5 var(--read);color:var(--ink);white-space:normal}
 .case-static .case-src{margin-top:10px}
 
 @container (min-width:620px){
-.case-block .case-row{grid-template-columns:minmax(0,1fr) repeat(3,92px);align-items:center;gap:0 8px;padding:9px 20px}
+.case-block .case-row{grid-template-columns:minmax(0,1fr) repeat(3,5rem);align-items:center;gap:0 8px;padding:.75rem 1.5rem}
 .case-row legend{grid-column:1;padding-right:12px}
 .case-row .case-answer{padding-top:5px}
-.case-block .case-ask{padding:20px 20px 18px;font-size:1.625rem}
-.case-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 24px;align-items:center;padding:16px 20px}
+.case-block .case-ask{padding:1.75rem 1.5rem 1.25rem;font-size:1.5rem}
+.case-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 24px;align-items:center;padding:1.25rem 1.5rem 1.5rem}
 .case-reveal{width:auto;margin:0;grid-column:2}
 .case-foot :is(.case-key,.case-hard){grid-column:1/-1}
 }
 @container (min-width:920px){
-.case{grid-template-columns:minmax(0,5fr) minmax(0,9fr);gap:48px}
+.case{grid-template-columns:minmax(0,5fr) minmax(0,9fr);gap:3.5rem}
 /* The brief stays in view, below the pinned masthead, while the calls scroll. */
-.case-brief{align-self:start;position:sticky;top:64px}
-.case-pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:48px}
+.case-brief{align-self:start;position:sticky;top:88px}
+.case-pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:3.5rem}
 }
 """
 

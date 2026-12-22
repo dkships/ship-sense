@@ -204,7 +204,7 @@ def test_render_html_is_self_contained():
     assert scripts == [""] * (len(lb.PAGE_SCRIPTS) + 1)
     assert 'href="favicon.svg"' in html
     assert "url(http" not in html and "googleapis" not in html and "gstatic" not in html
-    assert '"B612",Verdana,sans-serif' in html           # system fallbacks stay
+    assert '"Source Serif 4",Charter,Georgia,serif' in html           # system fallbacks stay
     assert "Helvetica" in html
 
 
@@ -213,22 +213,20 @@ def test_page_fonts_are_self_hosted_with_their_licences():
     docs/fonts/, swaps in when loaded (text shows at once in the fallback), and
     the folder carries each family's SIL OFL licence."""
     faces = re.findall(r"@font-face\{([^}]*)\}", lb.CSS)
-    # The parentheses stand-in names a font already on the reader's machine.
-    faces = [f for f in faces if f"font-family:{lb._PARENS_FAMILY};" not in f]
     assert faces
     for face in faces:
         assert "font-display:swap" in face
         url = re.search(r'url\("?fonts/([^")]+)"?\)', face).group(1)
         assert (lb.DOCS / "fonts" / url).exists(), url
     families = {re.search(r'font-family:"?([^";]+)"?', f).group(1) for f in faces}
-    assert families == {"Barlow Semi Condensed", "B612", "Public Sans"}
+    assert families == {"Source Serif 4", "Public Sans"}
     # Newsreader was the share card's face until December 22, 2026. The archived
     # cards under docs/history/ still embed it, so its licence stays; its file,
     # which no page could load, does not.
     shipped = {p.name for p in (lb.DOCS / "fonts").iterdir() if p.suffix in (".woff", ".woff2")}
-    assert shipped == {f.file for f in (*lb._PAGE_FACES, *lb._CHART_FACES)}
+    assert shipped == {f.file for f in (*lb._PAGE_FACES, *lb._CHART_FACES, *lb._CARD_FACES)}
     for licence in ("OFL-Newsreader.txt", "OFL-PublicSans.txt", "OFL-B612.txt",
-                    "OFL-BarlowSemiCondensed.txt"):
+                    "OFL-BarlowSemiCondensed.txt", "OFL-SourceSerif4.txt"):
         assert "SIL Open Font License" in (lb.DOCS / "fonts" / licence).read_text()
 
 
@@ -2002,11 +2000,11 @@ def _card_band(svg):
 def test_card_leads_with_the_finding_in_embedded_fonts(tmp_path, monkeypatch):
     """Card v3: the finding is the headline, the top group's intervals are
     drawn on one labelled scale, the frontier is ink (no accent hue that reads
-    as a lab's), and the fonts travel inside the file. From December 22, 2026
-    the card is set in the page's faces: words in one, figures in the other."""
+    as a lab's), and the fonts travel inside the file: words in one face,
+    figures in the other."""
     ledger = _tied_top_ledger(tmp_path, monkeypatch, n_models=6, n_top=3)
     svg = lb.render_card_svg(ledger)
-    assert svg.count("@font-face") == len(lb._CARD_FACES) == len(lb._PAGE_FACES)
+    assert svg.count("@font-face") == len(lb._CARD_FACES)
     assert svg.count("src:url(data:font/woff2;base64,") == len(lb._CARD_FACES)
     head = re.search(r'<text[^>]*font-family="\'Barlow Semi Condensed\'[^"]*" '
                      rf'font-size="{lb._CARD_HEAD_PX}"[^>]*>([^<]+)<', svg)
@@ -2016,8 +2014,8 @@ def test_card_leads_with_the_finding_in_embedded_fonts(tmp_path, monkeypatch):
     # Every score, tick and date is a figure; no word is.
     figures = re.findall(rf'font-family="{re.escape(lb._CARD_FIGURES)}"[^>]*>([^<]+)<', svg)
     assert figures and all(re.search(r"\d", f) for f in figures)
-    # The card wears the page's ground, and its rows the page's yellow.
-    assert f'<rect width="{lb.CARD_W}" height="{lb.CARD_H}" fill="{lb._PAGE_TOKENS["ground"]}"/>' in svg
+    # The card keeps its own ground, and its rows wear the page's yellow.
+    assert f'<rect width="{lb.CARD_W}" height="{lb.CARD_H}" fill="{lb._CARD_BG}"/>' in svg
     assert lb._CARD_BAND == lb._PAGE_TOKENS["zone-t"]
     # One interval bar per top-group model; a group this short draws them at
     # the tall stroke.
@@ -2240,9 +2238,9 @@ def test_page_preloads_the_fonts_the_first_screen_uses():
     ledger = {"runs": [_fake_run("2026-07-10", "ab" * 32,
                                  [_fake_model("a", "A", "openai", 90.0)])]}
     html = lb.render_html(ledger)
-    preloads = re.findall(r'<link rel="preload" href="([^"]+)" as="font" type="font/woff2" '
+    preloads = re.findall(r'<link rel="preload" href="([^"]+)" as="font" type="font/woff2?" '
                           r'crossorigin>', html)
-    assert preloads == [lb.FONT_URL_PREFIX + f.file for f in lb._PAGE_FACES]
+    assert preloads == [lb.FONT_URL_PREFIX + f.file for f in lb._PRELOADED]
     assert html.count('rel="preload"') == len(preloads)
     assert html.index('rel="preload"') < html.index("<style>")
 
@@ -2611,13 +2609,12 @@ def test_card_note_under_the_muted_rows_leaves_no_empty_band():
 
 
 def test_phone_hero_headline_is_set_a_step_smaller():
-    """At 390 px the §9d headline ran to six lines at the desktop clamp's 34 px
-    floor. A phone sets it a step smaller; the words are unchanged."""
+    """The finding over the ranking chart is a sentence: a phone sets it a step
+    smaller, and the question above it scales with the screen."""
     phone = lb.CSS.replace("\n", "").split("@media(max-width:760px){")[1]
-    assert ".kicker,h1{font-size:2.125rem" in phone
-    # The desktop clamp's floor stays above it, so the phone rule is a step down.
-    floor = re.search(r"\.kicker,h1\{font:600 clamp\(([\d.]+)rem", lb.CSS)
-    assert float(floor[1]) > 2.125
+    size = float(re.search(r"\.finding\{font-size:([\d.]+)rem", phone)[1])
+    assert size < float(re.search(r"\.finding\{font:600 ([\d.]+)rem", lb.CSS)[1])
+    assert re.search(r"\nh1\{font:400 clamp\([\d.]+rem,[\d.]+vw,[\d.]+rem\)", lb.CSS)
 
 
 def test_an_archived_page_says_so_at_the_top():

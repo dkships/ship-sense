@@ -165,28 +165,28 @@ def render() -> str:
 # Sizes follow the list's own width, so the strip does not depend on the page's
 # padding. No yellow here: --zone marks the documented answer and rank #1 only.
 CSS = """
-#record :is(.rec-lead,.rec-list,.rec-all){font:400 .9375rem/1.55 var(--read);color:var(--ink)}
-#record :is(h3,p,ol){margin:0;padding:0}
-#record .rec-lead{margin-top:12px;max-width:76ch}
+#record :is(.rec-lead,.rec-list,.rec-all){font:400 1rem/1.6 var(--read);color:var(--ink)}
+#record :is(h3,ol,li p){margin:0;padding:0}
+#record .rec-lead{margin-top:0;margin-bottom:3rem;font:400 1.0625rem/1.65 var(--prose)}
 #record a{color:inherit;text-underline-offset:3px}
 #record a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-#record .rec-list{container-type:inline-size;list-style:none;margin-top:32px;border-top:3px solid var(--ink)}
-.rec-entry{display:grid;gap:12px;padding:22px 0 24px;border-bottom:1px solid var(--grey)}
+#record .rec-list{container-type:inline-size;list-style:none;border-top:1px solid var(--line)}
+.rec-entry{display:grid;gap:12px;padding:2rem 0 2.25rem;border-bottom:1px solid var(--line)}
 .rec-when{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;font-size:.875rem;color:var(--ink2)}
 .rec-when time{color:var(--ink);font-weight:700}
 .rec-when a{padding:4px 0}
-#record h3{font:600 1.5rem/1.15 var(--head);color:var(--ink);text-wrap:balance}
+#record h3{font:600 1.375rem/1.3 var(--head);color:var(--ink);text-wrap:balance}
 #record .rec-figure{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:10px;font-size:1.0625rem}
 .rec-figure :is(del,strong){white-space:nowrap}
 .rec-figure del{color:var(--ink2);text-decoration:line-through;text-decoration-thickness:1.5px}
 .rec-figure ins{text-decoration:none}
 .rec-figure strong{font-weight:700;color:var(--ink)}
 #record .rec-measure{margin-top:4px;font-size:.8125rem;color:var(--ink2);max-width:56ch}
-.rec-body{max-width:66ch}
-#record .rec-all{margin-top:20px}
+.rec-body{font:400 1.0625rem/1.6 var(--prose)}
+#record .rec-all{margin-top:2rem;margin-bottom:0}
 .rec-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @container (min-width:920px){
-.rec-entry{grid-template-columns:168px minmax(0,1fr) minmax(0,1fr);gap:0 40px}
+.rec-entry{grid-template-columns:9rem minmax(0,1fr) minmax(0,1fr);gap:0 3rem}
 .rec-when{display:block}
 .rec-when :is(time,span,a){display:block;width:fit-content}
 }
