@@ -1142,7 +1142,9 @@ def test_a_registered_succession_shows_both_graders():
     p = _wordmatch(_registered_downgrade(), -0.019, -0.040, 0.001, 0.07)
     line = "word-match grader: -1.9 [-4.0, +0.1], not separated"
     assert p["wordmatch"]["delta"] == pytest.approx(-1.9) and lb._grader_split(p)
-    assert line in lb._matchup_card(p)
+    # The page sets a minus sign; the README row below keeps the plain hyphen.
+    assert line.replace("-1", "−1").replace("-4", "−4") in lb._matchup_card(p)
+    assert "-1.9" not in lb._matchup_card(p)
     md = "\n".join(lb._generations_markdown([p]))
     assert f"**decisive downgrade**<br>{line}" in md
     note = lb._grader_note([p])
@@ -1200,7 +1202,7 @@ def test_version_change_note_puts_the_claim_loss_before_the_rise():
 def test_graders_that_agree_are_shown_and_counted_as_agreeing():
     p = _wordmatch(_registered_downgrade(), -0.031, -0.055, -0.008, 0.01)
     assert not lb._grader_split(p)
-    assert "word-match grader: -3.1 [-5.5, -0.8], decisive downgrade" in lb._matchup_card(p)
+    assert "word-match grader: −3.1 [−5.5, −0.8], decisive downgrade" in lb._matchup_card(p)
     assert "On every one the two graders reach the same verdict." in lb._grader_note([p])
 
 

@@ -1149,6 +1149,15 @@ def _pair_delta_text(p: dict) -> str:
             f'{_signed_points(p["hi"])}]')
 
 
+_MINUS = "\u2212"
+
+
+def _true_minus(text: str) -> str:
+    """A hyphen in front of a figure becomes a minus sign. For the page's own
+    copy: the README and the chart files keep the plain hyphen."""
+    return re.sub(r"-(?=\d)", _MINUS, text)
+
+
 # A dimension gap below this rounds to 0.00 at the two decimals every surface
 # publishes, so it is rendered as flat rather than given a direction it can't
 # support at the printed precision.
@@ -1916,6 +1925,12 @@ _STANDALONE_ONLY_CSS = """
 # Type: headings 48 (the finding), 38, 26 and 23px in the head face; reading text
 # 15px, tables and captions 14 and 13, and nothing smaller than 12px. Sentence
 # case everywhere; no tracked capitals.
+# The widest page on which the board and the generations table are stacked
+# rows. From 1,140px the table's rows are as short as a desktop's (measured:
+# the score cell stops wrapping at 1,128); at 1,180 the stack caught an
+# 11-inch tablet held sideways.
+STACK_BELOW_PX = 1139
+
 CSS = _parens_css() + _font_face_css() + "\n" + _root_css() + """
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;overflow-x:hidden;scroll-padding-top:64px}
@@ -1969,6 +1984,7 @@ h1{color:var(--ink)}
 .deck{margin:0;text-wrap:pretty}
 .by{font-size:.8125rem;line-height:1.55;margin:12px 0 0}
 .herotext .by{margin-top:8px}
+@media screen and (min-width:901px){.byrun{display:none}}
 .nw{white-space:nowrap}
 
 /* ---- sections ---- */
@@ -2222,7 +2238,10 @@ transition:transform .15s ease;font-size:1.25rem;line-height:1}
 #generations tbody.gpair tr.gprev .num.big{color:var(--muted)}
 /* The relation line wraps here, so all eight columns fit the page column. */
 .gstack .model .provider{white-space:normal}
-@media(min-width:1181px){.gstack th,.gstack td{padding-left:8px;padding-right:8px}}
+""" + f"@media(min-width:{STACK_BELOW_PX + 1}px)" + """{.gstack th,.gstack td{padding-left:8px;padding-right:8px}
+/* With every row shown a long name widened its column and wrapped each score
+   cell's two lines, up to 1,200px: the lines stay whole and the name wraps. */
+.board .score .ciq{white-space:nowrap}}
 
 /* ---- head-to-head matrix ---- */
 /* Polarity encoding (win / loss + neutral): a diverging pair, deliberately NOT
@@ -2312,7 +2331,7 @@ footer code{background:none;padding:0}
      1  Claude Opus 5.6       97.1  95% CI ..   1-5
         Released ..  $/M ..   Restraint ..  Honesty ..  Conviction ..
 */
-@media(max-width:1180px){
+""" + f"@media(max-width:{STACK_BELOW_PX}px)" + """{
 .stack{--rank:2.75rem;--score:12rem;--range:6rem;--indent:var(--rank);min-width:0}
 .gstack{--rank:5.75rem;--range:0rem}
 .stack,.stack thead,.stack tbody{display:block}
@@ -2405,7 +2424,14 @@ section{padding-top:64px}
 .jump{gap:0 14px}
 .kicker,h1{font-size:2.125rem}
 h2{font-size:1.9375rem}
-.herogrid{gap:16px;padding:12px 0 20px}
+/* The chart follows the deck, and the disclosure follows the chart: with both
+   paragraphs above it the chart began below the first screen. */
+.hero>.wrap{display:flex;flex-direction:column}
+.herogrid,.herotext{display:contents}
+.herolead{padding-top:12px}
+.deck{margin-top:16px}
+.hero .dial{order:1;margin-top:20px}
+.herotext .by{order:2;margin-top:16px}
 .two{grid-template-columns:1fr;margin:36px 0 28px}
 .defs{grid-template-columns:1fr}
 .def{padding:18px 16px}
@@ -2501,7 +2527,7 @@ CSS += """
 .prog .prow:hover circle:not(.phit){r:5.5}
 .prog .prow:hover path,.prog .prow:hover rect{transform-box:fill-box;transform-origin:center;transform:scale(1.3)}
 .prog .prow:hover line{opacity:.95}
-.prog.pnarrow{display:none}
+.prog.pnarrow,.prog.ptab{display:none}
 .pkey{margin:16px 0 0}
 .fieldwrap>.pkey:first-child{margin:0 0 16px}
 .pkey svg{width:14px;height:14px;flex:none}
@@ -2515,6 +2541,13 @@ text-wrap:pretty}
 .ptable tr.pprev .label{color:var(--muted);font-weight:500}
 .ptable .pdate{white-space:nowrap}
 .ptable .pab{display:none;text-decoration:none}
+/* Between a phone and a laptop the wide drawing's labels shrank to 8 to 10px:
+   those widths get the score as a fourth small panel, two panels to a row. */
+@media(min-width:761px) and (max-width:900px){
+.phero{display:none}
+.pdims{grid-template-columns:repeat(2,minmax(0,1fr))}
+.prog.ptab{display:block}
+}
 @media(max-width:760px){
 .pdims{grid-template-columns:1fr}
 .prog.pwide{display:none}
@@ -4041,9 +4074,9 @@ def _matchup_card(p: dict, off_board: dict[str, _GenTag] | None = None) -> str:
                 f'<span class="vtag">{tag}</span>'
                 f'<span class="vscore">{m["score"]["value"]:.1f}</span></div>')
     note = _card_note(p)
-    other = _wordmatch_text(p)
+    other = _true_minus(_wordmatch_text(p))
     delta_line = ("&#916; not paired" if p["delta"] is None
-                  else f'&#916; <b>{_pair_delta_text(p)}</b>'
+                  else f'&#916; <b>{_true_minus(_pair_delta_text(p))}</b>'
                   + (f' &middot; {note}' if note else "")
                   + (f'<span class="galt">{escape(other)}</span>' if other else ""))
     return (f'<div class="gcard" style="--gink:{ink}">'
@@ -4696,13 +4729,19 @@ def _progress_table(points: list[progression.Point]) -> str:
 </details>"""
 
 
+# A second drawing of the score panel, for another width: the phone's and the
+# tablet's. Each is hidden from assistive tech so the panel is read once.
+_PROG_PHONE, _PROG_TABLET = "pnarrow", "pdim ptab"
+_PROG_REPEATS = (_PROG_PHONE, _PROG_TABLET)
+
+
 def _panel_svg(points: list[progression.Point], metric: progression.Metric,
                frame: progression.Frame, slots: dict[str, float], box: _PanelBox,
                run: dict, cls: str, detail: _PanelDetail = _PanelDetail.FULL,
                title: str | None = None) -> str:
     """One panel as its own page <svg>; a second drawing of the same panel
     (the phone's) is hidden from assistive tech so it is read once."""
-    if cls == "pnarrow":
+    if cls in _PROG_REPEATS:
         aria = ' aria-hidden="true"'
     else:
         aria = (f' aria-label="{escape(_progress_alt(points, metric, run))} '
@@ -4728,11 +4767,14 @@ def _progress_section(runs: list[dict], models: list[dict], previous: list[dict]
     slots = progression.dodge_offsets(points)
     score = progression.Metric.SCORE
     hero = (_panel_svg(points, score, frame, slots, _PROG_HERO, run, "pwide")
-            + _panel_svg(points, score, frame, slots, _PROG_MINI, run, "pnarrow",
+            + _panel_svg(points, score, frame, slots, _PROG_MINI, run, _PROG_PHONE,
                          _PanelDetail.BRIEF))
-    dims = "".join(_panel_svg(points, m, frame, slots, _PROG_SMALL, run, "pdim",
-                              _PanelDetail.BRIEF)
-                   for m in progression.Metric if m is not score)
+    # Named in full, its title leaves no room for the summary's "best to date".
+    dims = _panel_svg(points, score, frame, slots, _PROG_SMALL, run, _PROG_TABLET,
+                      _PanelDetail.BRIEF, progression.METRIC_TITLE[score])
+    dims += "".join(_panel_svg(points, m, frame, slots, _PROG_SMALL, run, "pdim",
+                               _PanelDetail.BRIEF)
+                    for m in progression.Metric if m is not score)
     labs = "".join(f'<span><i style="background:var(--{lab})"></i>'
                    f'{escape(_provider_name(lab))}</span>' for lab in _progress_labs(points))
     labs += (f'<span><svg viewBox="0 0 14 14" aria-hidden="true">{_PROG_OTHERS[0]}</svg>'
@@ -5061,7 +5103,9 @@ HERO_DISCLOSURE = (
 
 # The writer's headline, kept as the kicker over the finding.
 HERO_KICKER = "Which AI models know when to stop?"
-HERO_BYLINE = "By {author} · {version} · run {date} · {bank}"
+# The masthead prints the version and run too, down to 901px: `byrun` is the
+# byline's copy for the widths below that, and for print.
+HERO_BYLINE = 'By {author}<span class="byrun"> · {version} · run {date}</span> · {bank}'
 
 
 # The page's <title>, one constant so the copy writer changes no code.
@@ -5924,19 +5968,20 @@ def _previews_r2_section(data: dict, board_version: str | None = None) -> str:
     return f"""<section id="previews">
 <h2>Preview tracks <span class="meta">{escape(data["version"])} &middot; not in the Ship Sense Score</span></h2>
 <p class="lead-in">{escape(PREVIEW_R2_LEDE)} {escape(PREVIEW_R2_INTERVAL_NOTE)} Registration: <a href="{_registration_url(data)}">{escape(data["registration"]["file"])}</a>, section {escape(data["registration"]["section"])}.{partial}</p>
+{_notes_html(later_notes)}
 <div class="ptrack" id="preview-claimcheck">
 <h3>{escape(cc["title"])} <span class="meta">{escape(cc_meta)}</span></h3>
 <p class="ptask">{escape(cc["task"])}</p>
 <p class="pfinding">{escape(PREVIEW_R2_CC_CAN)} {escape(PREVIEW_R2_CC_CANNOT)}</p>
 {_pv_disclosure(_r2_table(cc["title"], cc_head, cc_rows, _r2_caption(data, board_version)), cc_hint)}
-{_notes_html([*later_notes, escape(_zero_note(cc)), _r2_order_note(cc)])}
+{_notes_html([escape(_zero_note(cc)), _r2_order_note(cc)])}
 </div>
 <div class="ptrack" id="preview-forecast">
 <h3>{escape(fc["title"])} <span class="meta">{escape(fc_meta)}</span></h3>
 <p class="ptask">{escape(fc["task"])}</p>
 <p class="pfinding">{escape(PREVIEW_R2_FC_CAN)} {escape(PREVIEW_R2_FC_CANNOT)}</p>
 {_pv_disclosure(_r2_table(fc["title"], fc_head, fc_rows, _r2_caption(data, board_version)), fc_hint)}
-{_notes_html([*later_notes, _r2_order_note(pooled), escape(live_line)])}
+{_notes_html([_r2_order_note(pooled), escape(live_line)])}
 </div>
 {_r2_live_block(data, amap, board_version)}</section>"""
 
@@ -6056,7 +6101,13 @@ def _top_pair(ranked: list[dict], records: list[dict] | None) -> dict | None:
 def _signed(value: float) -> str:
     """"0.3" or "−0.7", with a true minus sign and no signed zero."""
     text = f"{abs(value):.1f}"
-    return f"\u2212{text}" if value < 0 and float(text) else text
+    return f"{_MINUS}{text}" if value < 0 and float(text) else text
+
+
+def _signed_gap(value: float) -> str:
+    """"+0.3" or "−0.7": a difference shows its direction, and a zero has none."""
+    text = _signed(value)
+    return f"+{text}" if value > 0 and float(text) else text
 
 
 def _gap_ruler(gaps: _Gaps | None, pair: dict | None) -> str:
@@ -6069,7 +6120,7 @@ def _gap_ruler(gaps: _Gaps | None, pair: dict | None) -> str:
         |------|------|------|------|------|
        -1      0      1      2      3  ...
         ───●─────
-        Claude Opus 5.6 minus Claude Fable 5.2: 0.3 points ...
+        Claude Opus 5.6 minus Claude Fable 5.2: +0.3 points ...
     """
     if gaps is None or pair is None:
         return ""
@@ -6086,7 +6137,7 @@ def _gap_ruler(gaps: _Gaps | None, pair: dict | None) -> str:
     ticks = "".join(f'<span style="left:{at(t)}">{_signed(t).removesuffix(".0")}</span>'
                     for t in range(start, end + 1))
     words = RULER_PAIR.format(a=escape(pair["a"]), b=escape(pair["b"]),
-                              **{k: _signed(pair[k]) for k in ("gap", "lo", "hi")})
+                              **{k: _signed_gap(pair[k]) for k in ("gap", "lo", "hi")})
     return f"""<div class="ruler">
 <p>{RULER_GAP.format(lo=gaps.lo, mid=gaps.mid, hi=gaps.hi)}</p>
 <div class="rtrack" aria-hidden="true">{bar(gaps.lo, gaps.hi)}<i class="rmid" style="left:{at(gaps.mid)}"></i></div>

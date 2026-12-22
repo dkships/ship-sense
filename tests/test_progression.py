@@ -228,9 +228,13 @@ def test_page_section_draws_four_panels_from_one_run():
     assert section.count('<svg class="field prog pwide"') == 1
     assert section.count('<svg class="field prog pnarrow"') == 1
     assert section.count('<svg class="field prog pdim"') == 3
+    # A tablet's score panel, the size of the three beside it; also read once.
+    assert section.count('<svg class="field prog pdim ptab"') == 1
     for title in ("Ship Sense Score", "Restraint", "Honesty", "Conviction"):
         assert f">{title}</text>" in section
-    assert section.count('role="img"') == 5 and section.count("aria-label=") == 4
+    # Six drawings, four of them read: the score's two repeats are hidden.
+    assert section.count('role="img"') == 6 and section.count("aria-label=") == 4
+    assert section.count('role="img" aria-hidden="true"') == 2
     assert section.count('aria-hidden="true">') >= 1
     # One run, one version, said in words.
     assert "v2.0" in section and "2026-10-23" in section
@@ -251,7 +255,9 @@ def test_page_section_draws_four_panels_from_one_run():
 
 def test_frontier_labels_and_steps_appear_on_the_page():
     section = lb.render_html(_ledger()).split('<section id="progress">')[1]
-    assert section.count('class="pfront"') == 5
+    # One per drawing: the score panel three times (wide, phone, tablet) and
+    # each of the three dimensions.
+    assert section.count('class="pfront"') == 6
     # The newest best on the headline panel is labelled beside its point.
     assert 'class="plabel">Lab A 2</text>' in section
 
