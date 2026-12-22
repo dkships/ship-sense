@@ -248,3 +248,155 @@ def test_charts_keep_the_standalone_inks():
     block = re.search(r"\.field,\.pkey svg\{([^}]*)\}", css)[1]
     for token in lb._TOKENS:
         assert f"--{str(token).lstrip('-')}:" in block, token
+
+
+# --- Phone widths ------------------------------------------------------------
+
+def _media_block(css: str, query: str) -> str:
+    """The rules inside the last `@media<query>{...}` block of the stylesheet."""
+    body = css.replace("\n", "").rsplit(f"@media{query}{{", 1)[1]
+    depth, end = 1, 0
+    for end, char in enumerate(body):
+        depth += {"{": 1, "}": -1}.get(char, 0)
+        if not depth:
+            break
+    return body[:end]
+
+
+NARROWEST = "(max-width:374px)"
+PHONE = "(max-width:389px)"
+
+
+def test_narrowest_phones_keep_the_generations_name_column():
+    """At 320px the generations table printed a model's name one letter to a
+    line: the narrow rule for every stacked table gave back the rank-range room
+    that table does not use. Its own rule has to come after it."""
+    block = _media_block(lb.CSS, NARROWEST)
+    every = re.search(r"\.stack\{[^}]*--range:[\d.]+rem[^}]*\}", block)
+    own = re.search(r"\.gstack\{[^}]*--range:0rem[^}]*\}", block)
+    assert every and own and every.end() <= own.start()
+
+
+def test_narrowest_phones_fit_three_skill_figures_on_a_line():
+    """A third of a 320px row is narrower than "Conviction 0.96", which ran
+    2 to 3px past the edge and made the table scroll sideways."""
+    block = _media_block(lb.CSS, NARROWEST)
+    assert ".stack .dim{flex:1 1 auto;width:auto}" in block
+    assert ".stack{--indent:0rem}" in block
+
+
+def test_narrowest_phones_keep_a_release_date_clear_of_the_score():
+    """In the progress table a date is one unbroken word: at 320px it ran 14px
+    into the score column."""
+    block = _media_block(lb.CSS, NARROWEST)
+    assert "#progress .sheet{padding-left:8px;padding-right:8px}" in block
+    assert "#progress .model .provider{font-size:.6875rem}" in block
+
+
+def test_a_preview_row_stacks_on_a_phone():
+    """Beside a 12.75rem figures column the name had 48px at 320 and the two
+    ran into each other."""
+    block = _media_block(lb.CSS, PHONE)
+    assert "#previews .ptable tr{grid-template-columns:minmax(0,1fr)}" in block
+    assert ".stack .rel,.stack .cost{width:calc(100% - var(--indent))" in block
+
+
+# --- The dark page -----------------------------------------------------------
+
+TEXT_FLOOR, MARK_FLOOR = 4.5, 3.0
+DARK_TEXT = ("ink", "ink2", "text", "muted")
+DARK_SURFACES = ("ground", "panel", "zone-t", "band")
+
+
+def _luminance(ink: str) -> float:
+    channels = [int(ink[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _contrast(one: str, other: str) -> float:
+    high, low = sorted((_luminance(one), _luminance(other)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def _dark_block() -> str:
+    return _media_block(lb.CSS, f" {lb._DARK_MEDIA}")
+
+
+def test_the_dark_page_sets_every_colour_the_light_page_sets():
+    assert set(lb._DARK_PAGE_TOKENS) == set(lb._PAGE_TOKENS)
+    assert set(lb._DARK_TOKENS) == set(lb._TOKENS)
+    assert set(lb._PROVIDER_INK_DARK) <= set(lb._PROVIDER_INK)
+    block = _dark_block()
+    root = re.search(r":root\{([^}]*)\}", block)[1]
+    assert "color-scheme:dark" in root
+    for name, ink in lb._DARK_PAGE_TOKENS.items():
+        assert f"--{name}:{ink};" in root, name
+    for lab, ink in lb._PROVIDER_INK_DARK.items():
+        assert f"--{lab}:{ink};" in root, lab
+    charts = re.search(r"\.field,\.pkey svg\{([^}]*)\}", block)[1]
+    for name, ink in lb._DARK_TOKENS.items():
+        assert f"--{name}:{ink};" in charts, name
+
+
+def test_the_dark_page_is_for_screens_and_the_light_one_is_unchanged():
+    """Print keeps the light page, and so does a reader whose system asks for
+    nothing."""
+    css = lb.CSS.replace("\n", "")
+    assert css.count("prefers-color-scheme") == 1 and lb._DARK_MEDIA.startswith("screen")
+    light = re.search(r":root\{([^}]*)\}", css)[1]
+    assert "color-scheme:light" in light
+    for name, ink in lb._PAGE_TOKENS.items():
+        assert f"--{name}:{ink};" in light, name
+    for lab, ink in lb._PROVIDER_INK.items():
+        assert f"--{lab}:{ink};" in light, lab
+
+
+def test_dark_text_and_marks_clear_their_contrast_floors():
+    dark = lb._DARK_PAGE_TOKENS
+    for text in DARK_TEXT:
+        for surface in DARK_SURFACES:
+            assert _contrast(dark[text], dark[surface]) >= TEXT_FLOOR, (text, surface)
+    assert _contrast(dark["on-zone"], dark["zone"]) >= TEXT_FLOOR
+    for lab, ink in {**lb._PROVIDER_INK, **lb._PROVIDER_INK_DARK}.items():
+        for surface in ("panel", "zone-t"):
+            assert _contrast(ink, dark[surface]) >= MARK_FLOOR, (lab, surface)
+    for cell in (lb._WIN_INK_DARK, lb._LOSS_INK_DARK):
+        assert _contrast(cell, dark["panel"]) >= MARK_FLOOR, cell
+    # Grey draws bars and rules, never words.
+    for surface in ("ground", "panel", "zone-t"):
+        assert _contrast(dark["grey"], dark[surface]) >= MARK_FLOOR, surface
+
+
+def test_text_on_the_full_yellow_keeps_the_light_pages_ink():
+    """Yellow stays yellow after dark, so what is printed on it cannot follow
+    the page's ink to a pale value."""
+    assert lb._DARK_PAGE_TOKENS["zone"] == lb._PAGE_TOKENS["zone"]
+    assert lb._DARK_PAGE_TOKENS["on-zone"] == lb._PAGE_TOKENS["ink"]
+    styles = "".join(lb.PAGE_STYLES).replace("\n", "")
+    for rule in re.findall(r"[^{}]+\{[^{}]*background:var\(--zone\)[^{}]*\}", styles):
+        if "color:" in rule.split("{")[1].replace("border-color:", ""):
+            assert "color:var(--on-zone)" in rule, rule
+
+
+def test_every_lab_mark_on_the_page_reads_its_colour_from_a_variable(page):
+    """A literal ink in the markup could not change after dark."""
+    body = page.split("</style>", 1)[1]
+    assert not re.search(r'(?:fill|stroke|background)[:=]"?#[0-9a-fA-F]{3,8}', body)
+    assert 'style="background:var(--anthropic)"' in body
+
+
+def test_the_head_declares_both_schemes(page):
+    head = page.split("</head>")[0]
+    assert '<meta name="color-scheme" content="light dark">' in head
+    for scheme, tokens in (("light", lb._PAGE_TOKENS), ("dark", lb._DARK_PAGE_TOKENS)):
+        assert (f'<meta name="theme-color" content="{tokens["ground"]}" '
+                f'media="(prefers-color-scheme:{scheme})">') in head
+
+
+def test_standalone_files_carry_no_page_variable():
+    """The share card and the README charts are read without the page's
+    stylesheet, in one scheme."""
+    for name in ("card.svg", "field.svg", "generations.svg", "progression.svg", "weights.svg"):
+        assert "var(--" not in (lb.DOCS / name).read_text(), name
+

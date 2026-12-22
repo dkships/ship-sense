@@ -70,7 +70,7 @@ CSS = """
 .dial-score-ticks{grid-column:3}
 .dial-ticks span{position:absolute;bottom:0;transform:translateX(-50%);line-height:20px}
 .dial-ticks .dial-one{width:calc(100%/var(--n));text-align:center;background:var(--zone);
- color:var(--ink);font-weight:700;border-radius:3px 3px 0 0}
+ color:var(--on-zone);font-weight:700;border-radius:3px 3px 0 0}
 
 /* one row per model */
 .dial-row{height:19px;align-items:center}

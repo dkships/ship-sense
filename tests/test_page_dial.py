@@ -12,7 +12,7 @@ from src import leaderboard as lb
 from src import page_dial as pd
 
 COLOR = "#123456"
-TOKENS = {"ground", "panel", "ink", "ink2", "zone", "zone-t", "grey", "head", "read"}
+TOKENS = {"ground", "panel", "ink", "ink2", "zone", "zone-t", "on-zone", "grey", "head", "read"}
 OWN_VARS = {"c", "n", "m", "x", "line", "pad"}
 PAIRED = "Rank ranges come from paired tests on the same cases"
 

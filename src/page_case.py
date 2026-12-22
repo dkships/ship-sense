@@ -301,7 +301,7 @@ CSS = """
 .case-block h3{font:600 1.5rem/1.15 var(--head);color:var(--ink)}
 .case-block a{color:inherit;text-underline-offset:3px}
 .case-block :is(a,button,summary):focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.case-block mark{background:var(--zone);color:var(--ink);font-weight:700;padding:1px 5px;
+.case-block mark{background:var(--zone);color:var(--on-zone);font-weight:700;padding:1px 5px;
 -webkit-box-decoration-break:clone;box-decoration-break:clone}
 .case-src{font-size:.875rem}
 .case-src a{display:inline-block;padding:4px 0}
@@ -330,12 +330,12 @@ border-radius:3px;background:var(--case-well);forced-color-adjust:none}
 .case-call:hover span{border-color:var(--ink)}
 .case-call input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--panel);font-weight:700}
 .case-call input:focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
-.case-open .case-doc span{background:var(--zone);border:2px solid var(--ink);font-weight:700}
+.case-open .case-doc span{background:var(--zone);color:var(--on-zone);border:2px solid var(--ink);font-weight:700}
 .case-open .case-doc input:checked+span{box-shadow:0 0 0 4px var(--zone)}
 .case-open .case-doc input:focus-visible+span{outline-offset:5px}
 .case-row .case-answer{display:none;grid-column:1/-1;font-size:.875rem;line-height:1.45;color:var(--ink2)}
 .case-open .case-row .case-answer{display:block}
-.case-row .case-answer mark{background:none;padding:0}
+.case-row .case-answer mark{background:none;padding:0;color:var(--ink)}
 
 .case-foot{border-top:1px solid var(--ink);padding:16px}
 .case-tally:empty{display:none}
