@@ -194,9 +194,13 @@ def test_render_html_is_self_contained():
     # font hosts (a font host sees every visitor's IP). The local SVG favicon
     # and the self-hosted fonts are the only linked page assets.
     assert 'src="http' not in html and '<link rel="stylesheet"' not in html
-    assert '<script' not in html and 'href="favicon.svg"' in html
+    # Scripts are inline, one tag per PAGE_SCRIPTS entry plus the one-line flag.
+    scripts = re.findall(r"<script([^>]*)>", html)
+    assert scripts == [""] * (len(lb.PAGE_SCRIPTS) + 1)
+    assert 'href="favicon.svg"' in html
     assert "url(http" not in html and "googleapis" not in html and "gstatic" not in html
-    assert "Georgia" in html and "Helvetica" in html     # system fallbacks stay
+    assert '"B612",Verdana,sans-serif' in html           # system fallbacks stay
+    assert "Helvetica" in html
 
 
 def test_page_fonts_are_self_hosted_with_their_licences():
@@ -204,14 +208,18 @@ def test_page_fonts_are_self_hosted_with_their_licences():
     docs/fonts/, swaps in when loaded (text shows at once in the fallback), and
     the folder carries each family's SIL OFL licence."""
     faces = re.findall(r"@font-face\{([^}]*)\}", lb.CSS)
+    # The parentheses stand-in names a font already on the reader's machine.
+    faces = [f for f in faces if f"font-family:{lb._PARENS_FAMILY};" not in f]
     assert faces
     for face in faces:
         assert "font-display:swap" in face
         url = re.search(r'url\("?fonts/([^")]+)"?\)', face).group(1)
         assert (lb.DOCS / "fonts" / url).exists(), url
     families = {re.search(r'font-family:"?([^";]+)"?', f).group(1) for f in faces}
-    assert families == {"Newsreader", "Public Sans"}
-    for licence in ("OFL-Newsreader.txt", "OFL-PublicSans.txt"):
+    assert families == {"Barlow Semi Condensed", "B612", "Public Sans"}
+    # Newsreader is the share card's face; its files and licence still ship.
+    for licence in ("OFL-Newsreader.txt", "OFL-PublicSans.txt", "OFL-B612.txt",
+                    "OFL-BarlowSemiCondensed.txt"):
         assert "SIL Open Font License" in (lb.DOCS / "fonts" / licence).read_text()
 
 
@@ -410,10 +418,16 @@ def test_ledger_and_html_never_contain_item_ids():
     ledger = lb.load_ledger("/tmp/does-not-exist-ship-sense.json")
     snap = lb.build_snapshot("pytest-lb", _mock_run(), _meta())
     lb.append_snapshot(ledger, snap)
-    blob = (json.dumps(ledger) + lb.render_html(ledger)
-            + lb.render_card_svg(ledger) + lb.render_markdown(ledger))
+    blob = json.dumps(ledger) + lb.render_card_svg(ledger) + lb.render_markdown(ledger)
     leaked = [cid for cid in case_ids if cid in blob]
     assert not leaked, f"item ids leaked into the public artifact: {leaked}"
+
+    # The page links to the three public synthetic examples it shows, by file
+    # name. No other id, real or synthetic, may appear in it.
+    shown = {example.value for example in lb.page_case.Example}
+    html = lb.render_html(ledger)
+    leaked = sorted(cid for cid in case_ids if cid in html and cid not in shown)
+    assert not leaked, f"item ids leaked into the page: {leaked}"
 
 
 def test_the_citation_file_carries_the_canary_line():
@@ -947,7 +961,11 @@ def test_a_replaced_model_still_served_keeps_the_old_sentence(monkeypatch):
             "lab&rsquo;s slot; not compared as a generation.") in html
     assert ("Mid <1> (85.0) left the board when Top & Tier took its lab's slot; "
             "not compared as a generation") in md
-    assert "no longer served" not in html and "no longer served" not in md
+    # The record strip quotes a dated correction that uses the phrase; the
+    # board's own sentences must not.
+    board = html.replace(lb.page_record.render(), "")
+    assert board != html
+    assert "no longer served" not in board and "no longer served" not in md
 
 
 def test_a_replaced_model_no_longer_served_is_tagged_so(monkeypatch):
@@ -1875,9 +1893,6 @@ def test_field_chart_has_a_phone_drawing_and_a_price_column():
     assert 'class="field fnarrow" viewBox="0 0 360 ' in narrow
     assert 'aria-hidden="true"' in narrow and 'aria-hidden' not in wide
     assert ">$4 / $20<" in wide and "$4 / $20" not in narrow
-    run = _fake_run("2026-07-10", "ab" * 32, [])
-    page = lb._score_field(rows, run)
-    assert "fwide" in page and "fnarrow" in page
     assert ".field.fwide{display:none}" in lb.CSS.replace("\n", "")
 
 
@@ -2190,14 +2205,14 @@ def test_phone_board_keeps_the_version_tag_on_one_line():
 
 def test_page_preloads_the_fonts_the_first_screen_uses():
     """Swapping in the web fonts after first paint shifted the 1024 px hero
-    (CLS 0.27); the upright faces are preloaded, same-origin."""
+    (CLS 0.27); the page's own faces are preloaded, same-origin."""
     ledger = {"runs": [_fake_run("2026-07-10", "ab" * 32,
                                  [_fake_model("a", "A", "openai", 90.0)])]}
     html = lb.render_html(ledger)
-    preloads = re.findall(r'<link rel="preload" href="([^"]+)" as="font" type="font/woff" '
+    preloads = re.findall(r'<link rel="preload" href="([^"]+)" as="font" type="font/woff2" '
                           r'crossorigin>', html)
-    upright = [f.file for f in lb._FONT_FACES if f.style is lb._FontStyle.NORMAL]
-    assert preloads == [lb.FONT_URL_PREFIX + f for f in upright]
+    assert preloads == [lb.FONT_URL_PREFIX + f.file for f in lb._PAGE_FACES]
+    assert html.count('rel="preload"') == len(preloads)
     assert html.index('rel="preload"') < html.index("<style>")
 
 
@@ -2566,7 +2581,10 @@ def test_phone_hero_headline_is_set_a_step_smaller():
     """At 390 px the §9d headline ran to six lines at the desktop clamp's 34 px
     floor. A phone sets it a step smaller; the words are unchanged."""
     phone = lb.CSS.replace("\n", "").split("@media(max-width:760px){")[1]
-    assert "h1{font-size:1.75rem;" in phone
+    assert ".kicker,h1{font-size:2.125rem" in phone
+    # The desktop clamp's floor stays above it, so the phone rule is a step down.
+    floor = re.search(r"\.kicker,h1\{font:600 clamp\(([\d.]+)rem", lb.CSS)
+    assert float(floor[1]) > 2.125
 
 
 def test_an_archived_page_says_so_at_the_top():
