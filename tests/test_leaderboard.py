@@ -217,8 +217,11 @@ def test_page_fonts_are_self_hosted_with_their_licences():
         assert (lb.DOCS / "fonts" / url).exists(), url
     families = {re.search(r'font-family:"?([^";]+)"?', f).group(1) for f in faces}
     assert families == {"Barlow Semi Condensed", "B612", "Public Sans"}
-    # Newsreader was the share card's face until December 22, 2026; its file and
-    # licence still ship.
+    # Newsreader was the share card's face until December 22, 2026. The archived
+    # cards under docs/history/ still embed it, so its licence stays; its file,
+    # which no page could load, does not.
+    shipped = {p.name for p in (lb.DOCS / "fonts").iterdir() if p.suffix in (".woff", ".woff2")}
+    assert shipped == {f.file for f in (*lb._PAGE_FACES, *lb._CHART_FACES)}
     for licence in ("OFL-Newsreader.txt", "OFL-PublicSans.txt", "OFL-B612.txt",
                     "OFL-BarlowSemiCondensed.txt"):
         assert "SIL Open Font License" in (lb.DOCS / "fonts" / licence).read_text()
@@ -1749,7 +1752,7 @@ def test_labs_past_the_hue_limit_get_a_distinct_mark():
                                  [_fake_model("a", "A", "openai", 90.0)])]}
     legend = lb.render_html(ledger).split('<div class="legend">')[1].split("</div>")[0]
     for lab in lb._PROVIDER_SHAPE:
-        assert f'.dot[style*="{lb._PROVIDER_INK[lab]}"]' in lb.CSS, lab
+        assert f'.dot[style*="--{lab})"]' in lb.CSS, lab
         assert f'--{lab})"]' in lb.CSS, lab
         assert (f'<i style="background:var(--{lab})"></i>{lb._PROVIDER_NAME[lab]}'
                 in legend), lab
@@ -1844,9 +1847,13 @@ def test_chart_points_use_the_legend_mark_for_each_lab():
     assert lb._svg_mark("mistral", 10, 10).startswith("<rect")
     assert lb._svg_mark("minimax", 10, 10).startswith("<path")
     assert lb._svg_mark("reflection", 10, 10).startswith("<path")
-    assert lb._PROVIDER_INK["reflection"] in lb._svg_mark("reflection", 10, 10)
     assert lb._svg_mark("thinkingmachines", 10, 10).startswith("<path")
-    assert lb._PROVIDER_INK["thinkingmachines"] in lb._svg_mark("thinkingmachines", 10, 10)
+    # A mark names its lab's variable, so the page can repaint it; a standalone
+    # file gets the literal ink.
+    for lab in ("reflection", "thinkingmachines"):
+        mark = lb._svg_mark(lab, 10, 10)
+        assert f'fill="var(--{lab})"' in mark
+        assert f'fill="{lb._PROVIDER_INK[lab]}"' in lb._literal_tokens(mark)
 
 
 def test_board_date_says_when_a_late_model_was_merged_in():

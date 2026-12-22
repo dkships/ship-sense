@@ -1292,6 +1292,12 @@ _PROVIDER_INK = {"anthropic": "#c15f3c", "openai": "#10a37f", "google": "#3d6fc4
                  "qwen": "#5910c6", "deepseek": "#33aaff", "zai": "#b675bd",
                  "minimax": "#c813ec", "mistral": "#fa2ea5",
                  "reflection": "#19c20a", "thinkingmachines": "#ff8c9f"}
+# The same labs on the page's dark panels. An ink changes only where it falls
+# under 3:1 against the dark panel or the dark yellow band; each keeps its hue,
+# and xAI moves off Z.ai's, which its lighter plum would otherwise sit beside.
+_PROVIDER_INK_DARK = {"anthropic": "#c46543", "google": "#5480cb", "xai": "#cf5a92",
+                      "meta": "#42931a", "qwen": "#9d63f2", "minimax": "#cf2fee"}
+_UNKNOWN_LAB_INK = "#8a8478"
 # Mark shape per lab; absent = the round dot every earlier lab keeps. The page
 # applies it through _shape_css (selectors keyed on the ink, so every dot the
 # renderers already paint picks it up), the card and the charts through _svg_mark.
@@ -1328,7 +1334,12 @@ ORIGIN_NOTE = ("Origin is the country where the model&rsquo;s developer is headq
 
 
 def _provider_color(provider: str | None) -> str:
-    return _PROVIDER_INK.get((provider or "").lower(), "#8a8478")
+    """A lab's ink as the page's variable for it, so one mark can take a light
+    and a dark value. Standalone files get the literal back (_literal_tokens)."""
+    lab = (provider or "").lower()
+    if lab not in _PROVIDER_INK:
+        return _UNKNOWN_LAB_INK
+    return f"var(--{lab})"
 
 
 def _provider_name(provider: str | None) -> str:
@@ -1713,6 +1724,9 @@ _TOKENS = {"paper": "#fcfcfb", "ink": "#0d2b35", "text": "#0d2b35",
 # one non-lab hue on the page: CVD 11.2, normal vision 18.1, and every cell
 # repeats its state as a glyph. Nowhere else carries it.
 _WIN_INK, _LOSS_INK = "#0f766e", "#9a5b00"
+# One step lighter on the dark panel: 3:1 against it as a cell, and still 4.5:1
+# under the cell's pale mark.
+_WIN_INK_DARK, _LOSS_INK_DARK = "#107d74", "#a36000"
 # The page's own colors, around the chart inks: an enamel ground, white panels
 # that carry every chart and table, and one yellow. Yellow means "could rank #1"
 # or the documented answer, and nothing else. Inside a chart `band` is that
@@ -1723,7 +1737,27 @@ _PAGE_TOKENS = {"ground": "#d6dfdf", "panel": _TOKENS["paper"], "ink": _TOKENS["
                 "grey": "#78909a", "line": _TOKENS["quiet"], "hair": _TOKENS["rule"],
                 "paper": _TOKENS["paper"], "text": _TOKENS["text"],
                 "muted": _TOKENS["muted"], "rule": _TOKENS["rule"], "band": "#e6eded",
-                "quiet": _TOKENS["quiet"]}
+                "quiet": _TOKENS["quiet"], "on-zone": _TOKENS["ink"], "zone-line": "#eadf9f",
+                "win-t": "rgba(15,118,110,.14)", "loss-t": "rgba(154,91,0,.13)"}
+# The same page after dark: a visitor whose system asks for a dark page gets the
+# enamel inverted, deep panels on a deeper ground with pale ink. Yellow keeps its
+# one meaning and its hue; its tint becomes a dark gold band, and text set on the
+# full yellow stays the light page's ink (`on-zone`). Every text pair is at least
+# 4.5:1 and every mark at least 3:1 (tests/test_page_shell.py holds both).
+_DARK_TOKENS = {"paper": "#11272f", "ink": "#e9f0f0", "text": "#e9f0f0",
+                "muted": "#a3b7bc", "rule": "#213a43", "band": "#3d3712",
+                "quiet": "#47626b"}
+_DARK_PAGE_TOKENS = {"ground": "#0a1c22", "panel": _DARK_TOKENS["paper"],
+                     "ink": _DARK_TOKENS["ink"], "ink2": _DARK_TOKENS["muted"],
+                     "zone": _PAGE_TOKENS["zone"], "zone-t": _DARK_TOKENS["band"],
+                     "grey": "#7f979f", "line": _DARK_TOKENS["quiet"],
+                     "hair": _DARK_TOKENS["rule"], "paper": _DARK_TOKENS["paper"],
+                     "text": _DARK_TOKENS["text"], "muted": _DARK_TOKENS["muted"],
+                     "rule": _DARK_TOKENS["rule"], "band": "#1a343d",
+                     "quiet": _DARK_TOKENS["quiet"], "on-zone": _PAGE_TOKENS["on-zone"],
+                     "zone-line": "#5a5020",
+                     "win-t": "rgba(15,118,110,.34)", "loss-t": "rgba(154,91,0,.36)"}
+_DARK_MEDIA = "screen and (prefers-color-scheme:dark)"
 # Type: Barlow Semi Condensed for headings and B612, a cockpit-display face, for
 # everything else on the page. The charts keep Public Sans, the face their label
 # fitting is measured in. All are self-hosted from docs/fonts/ (Latin subsets,
@@ -1811,7 +1845,7 @@ def _font_face_css() -> str:
 def _literal_tokens(markup: str) -> str:
     """Standalone files (README SVGs, the card) render without the page's
     stylesheet, so every token reference becomes its literal color."""
-    for name, ink in _TOKENS.items():
+    for name, ink in (*_TOKENS.items(), *_PROVIDER_INK.items()):
         markup = markup.replace(f"var(--{name})", ink)
     return markup
 
@@ -1823,9 +1857,20 @@ def _root_css() -> str:
     colors = "".join(f"--{name}:{ink};" for name, ink in _PAGE_TOKENS.items())
     chart = "".join(f"--{name}:{ink};" for name, ink in _TOKENS.items())
     labs = "".join(f"--{lab}:{ink};" for lab, ink in _PROVIDER_INK.items())
-    return (f":root{{{colors}--win:{_WIN_INK};--loss:{_LOSS_INK};{labs}"
+    return (f":root{{color-scheme:light;{colors}--win:{_WIN_INK};--loss:{_LOSS_INK};{labs}"
             f"--head:{_HEAD};--read:{_READ};--sans:{_SANS};--mono:{_MONO}}}"
-            f".field,.pkey svg{{{chart}}}")
+            f".field,.pkey svg{{{chart}}}" + _dark_css())
+
+
+def _dark_css() -> str:
+    """The dark page: the same variables with their dark values, for a screen
+    whose system asks for one. Print keeps the light page."""
+    colors = "".join(f"--{name}:{ink};" for name, ink in _DARK_PAGE_TOKENS.items())
+    chart = "".join(f"--{name}:{ink};" for name, ink in _DARK_TOKENS.items())
+    labs = "".join(f"--{lab}:{ink};" for lab, ink in _PROVIDER_INK_DARK.items())
+    return (f"@media {_DARK_MEDIA}{{:root{{color-scheme:dark;{colors}"
+            f"--win:{_WIN_INK_DARK};--loss:{_LOSS_INK_DARK};{labs}}}"
+            f".field,.pkey svg{{{chart}}}}}")
 
 
 # Chart text and mark classes, shared by the page (inline SVG under the page
@@ -2026,7 +2071,7 @@ border-left-width:6px}
 .board .rank{width:4rem}
 tr.zone{background:var(--zone-t)}
 tr.zone td:first-child{box-shadow:inset 6px 0 var(--zone)}
-tr.zone td{border-bottom-color:#eadf9f}
+tr.zone td{border-bottom-color:var(--zone-line)}
 /* Script adds .js, so a reader without it gets every row and no dead button. */
 @media screen{.js .board:not(.all) .rest{display:none}}
 .showall{display:none;margin:16px 20px 20px;padding:14px 18px;font:400 .875rem/1 var(--read);
@@ -2045,7 +2090,7 @@ thead th{font:400 .75rem/1.35 var(--read);color:var(--muted);vertical-align:bott
 border-bottom:1px solid var(--line);padding-top:12px;padding-bottom:10px}
 tbody td{border-bottom:1px solid var(--hair)}
 /* Hover is a hue-neutral ink tint: a lab-adjacent hue here misreads as identity. */
-tbody tr:not(.zone):hover{background:rgba(13,43,53,.03)}
+tbody tr:not(.zone):hover{background:color-mix(in srgb,var(--ink) 3%,transparent)}
 .rank{width:2.6rem;color:var(--muted);text-align:right;padding-right:14px}
 td.rrange{white-space:nowrap}
 .model{min-width:13.5rem}
@@ -2074,7 +2119,7 @@ text-underline-offset:.2em;cursor:help;white-space:nowrap}
 .dim{width:5.5rem}
 .dim .num{display:block}
 tr.baseline td,tr.baseline .label{color:var(--muted)}
-tr.provisional td{background:rgba(26,29,35,.03)}
+tr.provisional td{background:color-mix(in srgb,var(--ink) 3%,transparent)}
 tr.section td{color:var(--ink);font-weight:600;font-size:.875rem;padding:16px 12px 8px}
 tr.section .note{font-weight:400;color:var(--muted);margin-left:.5rem}
 tr.section+tr td{border-top:0}
@@ -2194,9 +2239,9 @@ table.matrix th.mrow .dot{display:inline-block;width:8px;height:8px;border-radiu
 margin-right:.45rem;vertical-align:.02em}
 table.matrix td.c-self{background:var(--rule)}
 table.matrix td.c-wd{background:var(--win);color:#f6fbf9}
-table.matrix td.c-ws{background:rgba(15,118,110,.14);color:var(--ink)}
+table.matrix td.c-ws{background:var(--win-t);color:var(--ink)}
 table.matrix td.c-ld{background:var(--loss);color:#fdf8ef}
-table.matrix td.c-ls{background:rgba(154,91,0,.13);color:var(--ink)}
+table.matrix td.c-ls{background:var(--loss-t);color:var(--ink)}
 table.matrix td.c-nd{background:var(--band);color:var(--muted)}
 table.matrix td:hover{outline:2px solid var(--ink);outline-offset:-1px}
 table.matrix td.mwins,table.matrix th.mwins{width:auto;min-width:2.6rem;
@@ -2300,7 +2345,7 @@ color:var(--muted);margin-right:.45em}
 .board .stack tr{padding-left:20px;padding-right:12px}
 .board .stack th,.board .stack .rank,.board .stack td:last-child{padding-left:0;padding-right:0}
 .board .stack .rank{width:var(--rank)}
-.board .stack tr.zone{box-shadow:inset 6px 0 var(--zone);border-bottom-color:#eadf9f}
+.board .stack tr.zone{box-shadow:inset 6px 0 var(--zone);border-bottom-color:var(--zone-line)}
 .board .stack tr.zone td:first-child{box-shadow:none}
 }
 @media(min-width:1181px){table.matrix td{width:34px;height:28px}}
@@ -2436,7 +2481,7 @@ def _shape_css() -> str:
                             "100% 30%,100% 70%,70% 70%,70% 100%,30% 100%,30% 70%,0 70%,0 30%,30% 30%)")}
     out = []
     for lab, shape in _PROVIDER_SHAPE.items():
-        out.append(f'.dot[style*="{_PROVIDER_INK[lab]}"],'
+        out.append(f'.dot[style*="--{lab})"],'
                    f'.legend i[style*="--{lab})"]{{{rules[shape]}}}')
     return "\n" + "\n".join(out) + "\n"
 
@@ -2489,7 +2534,23 @@ text-wrap:pretty}
 #progress table .ciq{white-space:nowrap}
 #progress table th,#progress table td{padding-left:3px;padding-right:3px}
 }
-/* The narrowest phones: tighter gutters, so neither table scrolls sideways. */
+/* Phones under 390px: a stacked row's second lines need more room than half a
+   row each. From 390px up the rows fit as they are. */
+@media(max-width:389px){
+/* The release date and the price each take a line: side by side the date runs
+   into the price. */
+.stack .rel,.stack .cost{width:calc(100% - var(--indent));margin-left:var(--indent)}
+.stack .cost{margin-top:2px}
+/* "tested on v4.12" is wider than a narrow name column: wrapped, it stays
+   clear of the score beside it. */
+.stack .model .tver{white-space:normal}
+/* A preview row: the name, then its figures under it. Side by side the third
+   line of figures runs into the by-label line. */
+#previews .ptable tr{grid-template-columns:minmax(0,1fr)}
+#previews .ptable tr>:nth-child(2){grid-area:auto;margin-top:4px}
+#previews table.ptable:not(.hist):not(.matrix) td:nth-child(2){padding-left:15px}
+}
+/* The narrowest phones: tighter gutters, so no table scrolls sideways. */
 @media(max-width:374px){
 /* The name on one line, the links on the next. */
 .masthead .wrap{flex-wrap:wrap}
@@ -2497,13 +2558,30 @@ text-wrap:pretty}
 .jump{flex-basis:100%;justify-content:space-between}
 #progress table .model{min-width:5rem}
 #progress table th,#progress table td{padding-left:2px;padding-right:2px}
+/* A release date is one unbroken word, 14px wider than the name column at
+   320px: a narrower gutter and a size down keep it clear of the score. */
+#progress .sheet{padding-left:8px;padding-right:8px}
+#progress .model .provider{font-size:.6875rem}
+#progress table .model .label{font-size:.8125rem}
 .stack .dim{letter-spacing:-.01em}
 .stack .dim::before{margin-right:.25em}
-.stack{--score:6.25rem;--range:3.75rem}
+.stack{--rank:1.25rem;--score:6.25rem;--range:3.25rem}
+/* The generations table has no rank-range column and a wider first one: without
+   this the rule above takes both back and leaves the model name 26px. */
+.gstack{--rank:4.5rem;--range:0rem}
 .board .stack tr{padding-left:12px;padding-right:6px}
-.stack .rel,.stack .cost{width:calc(100% - var(--indent));margin-left:var(--indent)}
 .gstack .model{overflow-wrap:anywhere}
-.stack .cost{margin-top:2px}
+.stack .model .label{font-size:.8125rem}
+/* Three skill figures need more than a third of the row each ("Conviction 0.96"
+   is the widest): size each to its text and share what is left. */
+.stack .dim{flex:1 1 auto;width:auto}
+/* The second lines of a row start at its left edge: an indent leaves the three
+   skill figures 26px short of one line. */
+.stack{--indent:0rem}
+/* "P(#1) 74%" is wider than its column here: wrapped, it stays inside it. */
+.stack .rrange .ciq{white-space:normal}
+.fold>summary{padding-left:10px;padding-right:10px}
+.foldbody{padding-left:10px;padding-right:10px}
 }
 """
 
@@ -6349,7 +6427,9 @@ set, unless removing it would make the test too easy to game.</p>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(PAGE_TITLE)}</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<meta name="theme-color" content="{_PAGE_TOKENS["ground"]}">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="{_PAGE_TOKENS["ground"]}" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="{_DARK_PAGE_TOKENS["ground"]}" media="(prefers-color-scheme:dark)">
 {_og_meta(ledger, run, ranked)}
 {_font_preloads()}
 <style>{"".join(PAGE_STYLES)}</style>
