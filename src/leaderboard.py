@@ -15,7 +15,7 @@ What it writes:
   - docs/card.svg (rasterized to card.png by `make card`), the README charts
     docs/field.svg, weights.svg, generations.svg and progression.svg, and
     docs/pairwise.json (model-level paired records, so a public clone re-renders).
-  - README.md's generated block, between its marker comments.
+  - LEADERBOARD.md's generated blocks and README.md's short one, between marker comments.
   - outputs/<run_id>/leaderboard.html  — an archived copy of the same page.
 
 Fairness invariant: a snapshot is only internally comparable when all its ranked
@@ -30,6 +30,7 @@ CLI:
 from __future__ import annotations
 
 import argparse
+import copy
 import base64
 import hashlib
 import importlib
@@ -47,11 +48,12 @@ from itertools import takewhile
 from statistics import median
 from typing import NamedTuple
 from html import escape
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
 
-from . import (loader, page_case, page_dial, page_record, progression, report, stats,
+from . import (loader, page_case, page_dial, page_growth, page_record, progression, report, stats,
                unanswered)
 from .report import (DIMENSIONS, LIMITATIONS, RESOLUTION_GUIDE_PP, _is_baseline,
                      summarize)
@@ -729,7 +731,7 @@ def _declared_successors(models: list[dict]) -> dict[str, str]:
     committed models.yaml. Needed only for renamed lines (GPT-5.5 -> Sol);
     same-line version bumps are inferred from the labels."""
     try:
-        registry = loader.model_meta()
+        registry = _model_meta()
     except (FileNotFoundError, ValueError):
         registry = {}
     out: dict[str, str] = {}
@@ -797,11 +799,32 @@ def _display_registry() -> dict[str, dict]:
     file, not loader.model_meta(): loader.py is fingerprinted by scorer_hash(),
     and a display-only field must not invalidate every run's bank manifest."""
     try:
-        return {m["name"]: m for m in
-                (yaml.safe_load(loader.MODELS_FILE.read_text()) or {})
-                .get("models", [])}
+        return copy.deepcopy(_parsed_registry(loader.MODELS_FILE, _file_stamp(loader.MODELS_FILE)))
     except (FileNotFoundError, yaml.YAMLError):
         return {}
+
+
+# One page render reads the registry a few hundred times, and parsing it takes
+# about a quarter of a second, so both readings are kept until the file changes.
+def _file_stamp(path: Path) -> tuple[int, int]:
+    stat = path.stat()
+    return stat.st_mtime_ns, stat.st_size
+
+
+@lru_cache(maxsize=4)
+def _parsed_registry(path: Path, stamp: tuple[int, int]) -> dict[str, dict]:
+    return {m["name"]: m for m in (yaml.safe_load(path.read_text()) or {}).get("models", [])}
+
+
+@lru_cache(maxsize=4)
+def _parsed_meta(read, path: Path, stamp: tuple[int, int]) -> dict[str, dict]:
+    return read()
+
+
+def _model_meta() -> dict[str, dict]:
+    """loader.model_meta(), parsed once per version of models.yaml."""
+    path = loader.MODELS_FILE
+    return copy.deepcopy(_parsed_meta(loader.model_meta, path, _file_stamp(path)))
 
 
 # The vendor's own pre-release label for a model id, shown beside its name.
@@ -1394,7 +1417,7 @@ def _repriced(models: list[dict]) -> list[dict]:
     A model with no registry price (mock baselines) or one dropped from the
     registry entirely keeps its frozen price and carries no dagger.
     """
-    meta = loader.model_meta()
+    meta = _model_meta()
     registry = _display_registry()
     today = _today()
     out = []
@@ -4394,7 +4417,7 @@ def _progress_data(runs: list[dict], models: list[dict], previous: list[dict]
                    ) -> tuple[list[progression.Point], dict]:
     """(plotted points, omissions) for the latest run. A release date comes
     from the ledger row, else the registry (an explicit date or a dated id)."""
-    meta = loader.model_meta()
+    meta = _model_meta()
     dates = {}
     for run in runs:
         for m in run["models"]:
@@ -4756,6 +4779,19 @@ def _progress_frame(runs: list[dict], points: list[progression.Point],
     return progression.chart_frame(points, _run_end(run) or points[-1].released, metrics)
 
 
+GROWTH = ROOT / "growth.json"
+
+
+def _trend_data(run: dict) -> dict | None:
+    """growth.json (src.growth), only while it describes the board being drawn."""
+    if not GROWTH.exists():
+        return None
+    data = json.loads(GROWTH.read_text())
+    same = (data["run_id"] == run["run_id"] and data["version"] == run.get("version")
+            and data["updated"] == (run.get("updated") or run.get("run_date")))
+    return data if same else None
+
+
 def _progress_section(runs: list[dict], models: list[dict], previous: list[dict]) -> str:
     """The page section: takeaway, lede, the score panel full width (a narrow
     drawing on phones), the three dimensions under it, key, table, notes."""
@@ -4787,6 +4823,7 @@ def _progress_section(runs: list[dict], models: list[dict], previous: list[dict]
         omitted = f'\n<p class="note"><b>Not on this chart.</b> {omitted}</p>'
     return f"""<section id="progress">
 <h2>Progress over time <span class="meta">{version} &middot; {len(points)} models by release date</span></h2>
+{page_growth.render(_trend_data(run), _provider_name)}
 <div class="plead">
 <div><p class="ptake">{escape(PROGRESS_TAKEAWAY)}</p>
 <p class="punit">{escape(PROGRESS_UNIT)}</p></div>
@@ -4938,7 +4975,7 @@ def _value_callout(ranked: list[dict]) -> str:
     cheap, dear = span
     return (f'<div class="choose"><span class="label">Choosing a model?</span>'
             f'A token price is not the cost of an answer: these models write very different '
-            f'amounts, so compare the cost of a full run (README, FINDINGS). By list price, '
+            f'amounts, so compare the cost of a full run (LEADERBOARD, FINDINGS). By list price, '
             f'{escape(cheap["label"])} is the least expensive model whose rank range '
             f'includes #1 under the reviewer panel, at {_fmt_price(cheap["price_in"])}/'
             f'{_fmt_price(cheap["price_out"])} per 1M tokens; {escape(_dear_phrase(dear))} '
@@ -5544,7 +5581,7 @@ def render_previews_md(data: dict | None) -> str:
 def inject_previews_readme(data: dict | None, path: Path = None, body: str | None = None) -> bool:
     """Replace the README's previews block (own markers). No-op without markers.
     `body` is the block to write (default: v4.8's block from `data`)."""
-    path = Path(path or README)
+    path = Path(path or BOARD_DOC)
     if not path.exists():
         return False
     text = path.read_text()
@@ -5994,23 +6031,25 @@ def _previews_r2_section(data: dict, board_version: str | None = None) -> str:
 #   #limits    _limits_section: gap ruler, two columns, every limit folded
 #   #measure   three skills, page_case, formula
 #   #leaderboard   _board_section: the zone rows and the next one, then the rest
+#   #progress  open: page_growth, then the score and skills by release date
 #   #record    page_record
-#   #progress  open
 #   .folds     previews, generations, headtohead, weights, history: _fold_section
 #   footer, _page_scripts
 # --------------------------------------------------------------------------- #
 NAV_LINKS = (("limits", "Limits"), ("measure", "Skills"), ("leaderboard", "Board"),
-             ("record", "Record"))
+             ("progress", "Trends"))
 NAV_MORE = "More"
 # Sections a board may lack (no pairs, no successions) are linked only when drawn.
-NAV_MORE_LINKS = (("progress", "Progress"), ("previews", "Preview tracks"),
+NAV_MORE_LINKS = (("record", "Record"), ("previews", "Preview tracks"),
                   ("generations", "Generations"), ("headtohead", "Head-to-head"),
                   ("weights", "Open-weight vs. closed"), ("history", "History"))
 
 
 def _page_nav(drawn: dict[str, str]) -> str:
     """The masthead's links. `drawn` maps a section id to its markup."""
-    main = "".join(f'<a href="#{key}">{escape(words)}</a>' for key, words in NAV_LINKS)
+    drawn = {"limits": "x", "measure": "x", "leaderboard": "x", "record": "x", **drawn}
+    main = "".join(f'<a href="#{key}">{escape(words)}</a>' for key, words in NAV_LINKS
+                   if drawn.get(key))
     rest = "".join(f'<a href="#{key}">{escape(words)}</a>'
                    for key, words in NAV_MORE_LINKS if drawn.get(key))
     return (f'<nav class="jump" aria-label="Sections">{main}'
@@ -6024,14 +6063,14 @@ LIMITS_FULL = "How to read it &middot; limits"          # the section's heading 
 LIMITS_FULL_HINT = "every limit in full"
 HOLDS_HEAD = "What holds it up"
 STOPS_HEAD = "Where it stops"
-# README, "Where it stops"; both figures are computed from the board.
+# LEADERBOARD.md, "Where it stops"; both figures are computed from the board.
 POWER_LEDE = ("{cases} cases aren't enough to put the top models in order. Two models need to be "
               "about {gap} points apart before the test reliably shows it.")
 RULER_GAP = ("<b>Gap the test notices 80% of the time:</b> {lo:.1f} to {hi:.1f} points, "
              "depending on the pair (median {mid:.1f})")
 RULER_PAIR = "<b>{a} minus {b}:</b> {gap} points, 95% interval [{lo}, {hi}]"
 
-# Word for word from the README ("How it is checked" and "Where it stops") and
+# Word for word from LEADERBOARD.md ("How it is checked" and "Where it stops") and
 # from LIMITATIONS; tests/test_page_shell.py holds each to its source.
 TRUST_PANEL = ("Three models from three labs read the Honesty answers, and a model's verdict on "
                "its own lab's answers never counts. No person has checked those readers, and all "
@@ -6322,7 +6361,7 @@ SHELL_JS = """
 """
 # A part built in its own module adds its script and stylesheet here.
 PAGE_SCRIPTS = (SHELL_JS, page_case.JS)
-PAGE_STYLES = (CSS, page_dial.CSS, page_case.CSS, page_record.CSS)
+PAGE_STYLES = (CSS, page_dial.CSS, page_case.CSS, page_record.CSS, page_growth.CSS)
 
 
 def _page_scripts() -> str:
@@ -6536,9 +6575,9 @@ skill scores, so a skill with more cases can't dominate. It is reported with a 9
 </details>
 </section>
 
-{page_record.render()}
-
 {progress_section}
+
+{page_record.render()}
 
 <div class="folds sheet">
 {folds}
@@ -7233,6 +7272,7 @@ def render_card_svg(ledger: dict) -> str:
 # README leaderboard block (the repo's landing page; the site lives in docs/)
 # --------------------------------------------------------------------------- #
 README = ROOT / "README.md"
+BOARD_DOC = ROOT / "LEADERBOARD.md"         # every generated table, below its own prose
 README_START = "<!-- leaderboard:generated:start -->"
 README_END = "<!-- leaderboard:generated:end -->"
 
@@ -7561,7 +7601,7 @@ def _history_markdown(runs: list[dict]) -> str:
 def inject_readme(ledger: dict, path: Path = None) -> bool:
     """Replace the README's marker-delimited leaderboard block. Returns False
     (no-op) when the markers are absent rather than guessing where prose ends."""
-    path = Path(path or README)
+    path = Path(path or BOARD_DOC)
     if not path.exists():
         return False
     text = path.read_text()
@@ -7570,6 +7610,43 @@ def inject_readme(ledger: dict, path: Path = None) -> bool:
     head, _, rest = text.partition(README_START)
     _, _, tail = rest.partition(README_END)
     path.write_text(f"{head}{README_START}\n{render_markdown(ledger)}\n{README_END}{tail}")
+    return True
+
+
+README_TOP_START = "<!-- top:generated:start -->"
+README_TOP_END = "<!-- top:generated:end -->"
+
+
+def render_top_md(ledger: dict) -> str:
+    """The front page's short table: every current model whose rank range
+    reaches first, with the skills its score averages."""
+    run = ledger["runs"][-1]
+    ranked = _eligible_rows(_current_ranked(run))
+    top = [r for r in ranked if r.get("rank_lo") == 1]
+    lines = [f"{len(top)} of the {len(ranked)} current models could rank first. "
+             f"{run.get('version')}, updated {run.get('updated') or run['run_date']}:", "",
+             _md_cells(["Model", "Score (95% interval)", "Rank range"]
+                       + [d.capitalize() for d in DIMENSIONS] + ["$ per 1M tokens, in/out"]),
+             _md_cells(["---"] * (4 + len(DIMENSIONS)))]
+    for r in top:
+        s = r["score"]
+        score = _md_unbroken(f"**{s['value']:.1f}** [{s['lo']:.1f}–{s['hi']:.1f}]")
+        lines.append(_md_cells([r["label"], score, _md_unbroken(_rank_range(r))]
+                               + [f"{r[d]['value']:.2f}" for d in DIMENSIONS] + [_price_md(r)]))
+    return "\n".join(lines)
+
+
+def inject_top_readme(ledger: dict, path: Path = None) -> bool:
+    """Replace the README's short table. No-op without its markers."""
+    path = Path(path or README)
+    if not path.exists() or not ledger.get("runs"):
+        return False
+    text = path.read_text()
+    if README_TOP_START not in text or README_TOP_END not in text:
+        return False
+    head, _, rest = text.partition(README_TOP_START)
+    _, _, tail = rest.partition(README_TOP_END)
+    path.write_text(f"{head}{README_TOP_START}\n{render_top_md(ledger)}\n{README_TOP_END}{tail}")
     return True
 
 
@@ -7601,7 +7678,13 @@ def write_pages(ledger: dict) -> None:
         (DOCS / "progression.svg").write_text(progress)
     elif (DOCS / "progression.svg").exists():
         (DOCS / "progression.svg").unlink()  # nothing to plot -> no stale chart
+    growth = _trend_data(runs[-1]) if runs else None
+    if growth:
+        (DOCS / "growth.svg").write_text(page_growth.render_svg(growth, _PAGE_TOKENS))
+    elif (DOCS / "growth.svg").exists():
+        (DOCS / "growth.svg").unlink()  # growth.json is for another board -> no stale chart
     inject_readme(ledger)
+    inject_top_readme(ledger)
     inject_previews_readme(load_previews(), body=current_previews_md())
 
 
@@ -7684,7 +7767,7 @@ def main():
         ap.error("publication checks failed:\n  - " + "\n  - ".join(errors))
     for line in expected:
         print(f"provisional (not ranked): {line}")
-    meta = loader.model_meta()
+    meta = _model_meta()
     snapshot = build_snapshot(args.run_id, per_model, meta, case_scope=args.case_scope)
     try:
         mark_provisional(snapshot, provisional)

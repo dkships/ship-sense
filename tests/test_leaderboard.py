@@ -7,6 +7,7 @@ hard privacy rule that no private item id ever reaches the ledger or the page.
 import copy
 import hashlib
 import json
+import os
 import re
 from html import escape
 
@@ -17,9 +18,13 @@ from src import leaderboard as lb
 from src import loader, run
 
 
+# One folder per process: scripts/test_parallel.py splits this file.
+MOCK_RUN_ID = f"pytest-lb-{os.getpid()}"
+
+
 def _mock_run():
     return run.run(["mock-strong", "mock-weak", "mock-naive"],
-                   run_id="pytest-lb", only_examples=True)
+                   run_id=MOCK_RUN_ID, only_examples=True)
 
 
 def _meta():
@@ -60,7 +65,7 @@ def test_score_gap_does_not_silently_redefine_the_intended_bank():
 
 
 def test_build_snapshot_roundtrips_as_json():
-    snap = lb.build_snapshot("pytest-lb", _mock_run(), _meta())
+    snap = lb.build_snapshot(MOCK_RUN_ID, _mock_run(), _meta())
     # No numpy floats / date objects leak — must survive a JSON round-trip intact.
     assert json.loads(json.dumps(snap)) == snap
     assert snap["bank"]["items_hash"].startswith("sha256:")
@@ -133,10 +138,10 @@ def test_single_model_cannot_redefine_a_missing_item_as_full_coverage():
 
 def test_append_snapshot_idempotent_on_run_id():
     ledger = lb.load_ledger("/tmp/does-not-exist-ship-sense.json")
-    snap = lb.build_snapshot("pytest-lb", _mock_run(), _meta())
+    snap = lb.build_snapshot(MOCK_RUN_ID, _mock_run(), _meta())
     lb.append_snapshot(ledger, snap)
     lb.append_snapshot(ledger, snap)
-    assert len([r for r in ledger["runs"] if r["run_id"] == "pytest-lb"]) == 1
+    assert len([r for r in ledger["runs"] if r["run_id"] == MOCK_RUN_ID]) == 1
 
 
 def test_rank_with_ties_orders_by_point_score_and_drops_baselines():
@@ -170,7 +175,7 @@ def test_rank_with_ties_marks_provisional_after_ranked_models():
 
 def test_render_html_is_self_contained():
     ledger = lb.load_ledger("/tmp/does-not-exist-ship-sense.json")
-    snap = lb.build_snapshot("pytest-lb", _mock_run(), _meta())
+    snap = lb.build_snapshot(MOCK_RUN_ID, _mock_run(), _meta())
     lb.append_snapshot(ledger, snap)
     html = lb.render_html(ledger)
     assert "<style>" in html
@@ -233,7 +238,7 @@ def test_card_without_rank_ranges_names_only_the_top_point_score(tmp_path, monke
     monkeypatch.setattr(lb, "ROOT", tmp_path)
     monkeypatch.setattr(lb, "DOCS", tmp_path / "docs")
     ledger = lb.load_ledger("/tmp/does-not-exist-ship-sense.json")
-    snap = lb.build_snapshot("pytest-lb", _mock_run(), _meta())
+    snap = lb.build_snapshot(MOCK_RUN_ID, _mock_run(), _meta())
     lb.append_snapshot(ledger, snap)
     svg = lb.render_card_svg(ledger)
     assert svg.startswith("<svg") and 'width="1200"' in svg and 'height="630"' in svg
@@ -420,7 +425,7 @@ def test_ledger_and_html_never_contain_item_ids():
     case_ids = {it["id"] for it in loader.load_cases(only_examples=False)}
     assert case_ids  # there is at least the synthetic bank locally
     ledger = lb.load_ledger("/tmp/does-not-exist-ship-sense.json")
-    snap = lb.build_snapshot("pytest-lb", _mock_run(), _meta())
+    snap = lb.build_snapshot(MOCK_RUN_ID, _mock_run(), _meta())
     lb.append_snapshot(ledger, snap)
     blob = json.dumps(ledger) + lb.render_card_svg(ledger) + lb.render_markdown(ledger)
     leaked = [cid for cid in case_ids if cid in blob]

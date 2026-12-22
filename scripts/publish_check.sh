@@ -53,7 +53,7 @@ done
   || bad "preview case text in tracked files, or a preview set is not checked out here (run: $PY -m src.preview_publish --scan-tracked)"
 
 # 3. Tests green (includes the docs/README/card drift guards + privacy guard).
-"$PY" -m pytest -q >/dev/null 2>&1 && ok "test suite passes" || bad "test suite fails"
+"$PY" scripts/test_parallel.py >/dev/null 2>&1 && ok "test suite passes" || bad "test suite fails"
 
 # 3b. The suite as public CI runs it: a fresh copy of the committed files only (no notes/,
 #     outputs/, private cases or keys, real preview cases), in its own git repository,
@@ -64,7 +64,7 @@ public_copy="$(mktemp -d)"
 if git archive HEAD | tar -x -C "$public_copy" \
    && (cd "$public_copy" && git init -q . && git add -A \
        && git -c user.name=publish-check -c user.email=publish-check@localhost commit -qm copy) \
-   && (cd "$public_copy" && "$py_abs" -m pytest -q -p no:cacheprovider >/dev/null 2>&1); then
+   && (cd "$public_copy" && "$py_abs" scripts/test_parallel.py >/dev/null 2>&1); then
   ok "test suite passes on a public copy (committed files only)"
 else
   bad "test suite fails on a public copy (committed files only): rerun in $public_copy"
