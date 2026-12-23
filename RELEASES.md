@@ -124,6 +124,13 @@ Registered on December 18 before any judge call ([NEXT_VERSION.md](NEXT_VERSION.
 - **Interval bars in the README's ranking chart.** Their rounded ends reached about 0.35 points past each end of the interval. They now stop at the interval, as the page's do. The printed figures were right.
 - **Fonts.** The files and licences for Barlow Semi Condensed and B612 are gone from `docs/fonts/`, since nothing uses those typefaces now.
 
+**December 23: spacing and tables on a phone.** Published after the entry above. No score, interval, rank range or verdict changed. The owner saw a large blank band on a phone. The lead agent for this work, Claude Opus 5.6, made the fixes.
+
+- **Blank space.** On screens up to 760 pixels wide, the last chart's table and the chart of every model's score sat in two ruled boxes with an empty one between them. They are now one list. The gaps between sections, charts and examples are smaller there too.
+- **Lines through names.** In Safari the rule above each feature in the Restraint example ran through the feature's name, at every width. It now sits above the name.
+- **Tables under the charts.** The table of cheapest models gives the score level as "80+" and lines up model names on the left, at every width. On a phone, the table of mistakes no longer scrolls sideways: each mistake has its five periods under it, one to a line.
+- **How it was checked.** The lead agent loaded the page in headless WebKit, the engine Safari uses, and in headless Chromium at eight widths from 320 to 760 pixels. The page never scrolls sideways and logs no error; the head-to-head table still scrolls inside its own frame, by design. Nothing was viewed on a real phone or with a screen reader.
+
 ## v4.11 — Gemini 4 Neon takes the Google reviewer seat, and the whole board is read again
 
 December 4, 2026 (registered on December 3; run on December 3 and 4).

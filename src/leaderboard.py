@@ -2218,7 +2218,7 @@ flex-wrap:nowrap;gap:12px;padding:1rem 0;font:500 .9375rem/1.4 var(--read);color
 .gdetail>summary::-webkit-details-marker{display:none}
 /* The literal glyph, not a CSS "\\25B8" escape: this stylesheet is a Python
    string, and Python eats \\25 as an octal escape before CSS ever sees it. */
-.gdetail>summary::before{content:"▸";color:var(--muted);flex:none;display:inline-block;
+.gdetail>summary::before{content:"▸";color:var(--muted);flex:none;display:inline-block;width:10px;
 transition:transform .15s ease;font-size:1.25rem;line-height:1}
 .gdetail>summary:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 .gdetail[open]>summary::before{transform:rotate(90deg)}
@@ -2405,8 +2405,12 @@ mask-image:linear-gradient(to right,#000 82%,transparent)}
 /* ---- phone ---- */
 @media(max-width:760px){
 .wrap{padding-left:16px;padding-right:16px}
-section{padding-top:5.5rem}
-.folds{margin-top:5.5rem}
+section{padding-top:4rem}
+.folds{margin-top:4rem}
+.formula{margin-top:3rem}
+.two{margin-bottom:0}
+.gdetail>.notes{margin-top:.5rem}
+footer{margin-top:3rem;padding-bottom:3rem}
 .masthead .wrap{gap:0 12px;font-size:.8125rem}
 .jump{gap:0 12px}
 .herolead{padding:3rem 0 2.5rem}
@@ -2532,6 +2536,7 @@ text-wrap:pretty}
 }
 @media(max-width:760px){
 .pdims{grid-template-columns:1fr}
+.allscores>.ptake{margin-top:1rem}
 .prog.pwide{display:none}
 .prog.pnarrow{display:block;max-width:480px}
 /* All five columns fit a phone: names wrap and the dimension cells shrink. */
