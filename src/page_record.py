@@ -175,6 +175,8 @@ CSS = """
 .rec-when{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;font-size:.875rem;color:var(--ink2)}
 .rec-when time{color:var(--ink);font-weight:700}
 .rec-when a{padding:4px 0}
+/* A thumb gets 44px; the negative margin keeps the text where it was. */
+@media(pointer:coarse){.rec-when a{padding:11px 0;margin:-7px 0}}
 #record h3{font:600 1.375rem/1.3 var(--head);color:var(--ink);text-wrap:balance}
 #record .rec-figure{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:10px;font-size:1.0625rem}
 .rec-figure :is(del,strong){white-space:nowrap}
