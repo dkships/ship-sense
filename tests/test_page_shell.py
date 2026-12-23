@@ -226,7 +226,8 @@ def test_rows_are_hidden_only_when_the_script_can_show_them():
 def test_the_page_the_card_and_the_charts_each_name_their_faces():
     """Reading text is the serif; charts, tables and labels share one sans."""
     own = {f.file for f in lb._PAGE_FACES}
-    assert own and not own & {f.file for f in lb._CARD_FACES}
+    card = {f.file for f in lb._CARD_FACES}
+    assert own & card and card <= own | {f.file for f in lb._CHART_FACES}
     assert lb._READ == lb._SANS and lb._PROSE.startswith('"Source Serif 4"')
     assert {f.family for f in lb._CHART_FACES} == {"Public Sans"}
     assert not own & {f.file for f in lb._CHART_FACES}
