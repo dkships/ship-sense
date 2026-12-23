@@ -306,6 +306,8 @@ CSS = """
 -webkit-box-decoration-break:clone;box-decoration-break:clone}
 .case-src{font-size:.875rem}
 .case-src a{display:inline-block;padding:4px 0}
+/* A thumb gets 44px; the negative margin keeps the text where it was. */
+@media(pointer:coarse){.case-src a{padding:11px 0;margin:-7px 0}}
 
 .case{display:grid;gap:28px}
 .case-brief p+p{margin-top:16px}

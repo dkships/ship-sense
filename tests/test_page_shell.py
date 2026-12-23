@@ -508,3 +508,10 @@ def test_a_phone_stacks_the_mistakes_table(page):
     heads = re.findall(r'<th scope="col"[^>]*>(.*?)</th>', table)[1:]
     for row in re.findall(r"<tr>(.*?)</tr>", table.split("<tbody>")[1], re.S):
         assert re.findall(r'data-label="([^"]+)"', row) == heads
+
+
+def test_small_links_are_a_thumb_high_on_touch():
+    """The example and record links were 30px tall on a phone."""
+    from src import page_case, page_record
+    for css, link in ((page_case.CSS, ".case-src a"), (page_record.CSS, ".rec-when a")):
+        assert link + "{padding:11px 0;margin:-7px 0}" in _media_blocks(css, "(pointer:coarse)")
