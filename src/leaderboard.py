@@ -2429,8 +2429,9 @@ h2{font-size:2rem}
 /* The boards restack (above); the progress table fits as it is. */
 .stack{--rank:1.625rem;--score:7.25rem;--range:4.125rem}
 .gstack{--rank:4.5rem;--range:0rem;--indent:0rem}
-.stack .rel{width:calc((100% - var(--indent))*.45)}
-.stack .cost{width:calc((100% - var(--indent))*.55)}
+/* The 10px keep a full date clear of the price's label. */
+.stack .rel{width:calc((100% - var(--indent))*.45 + 10px)}
+.stack .cost{width:calc((100% - var(--indent))*.55 - 10px)}
 .stack .dim{width:calc((100% - var(--indent))/3)}
 .stack .rel,.stack .cost{margin-top:10px}
 .stack .dim{margin-top:4px}
@@ -2515,6 +2516,9 @@ CSS += """
 .prog.pnarrow,.prog.ptab{display:none}
 /* The full scatter opens to the page's whole measure; its words keep the column. */
 main>section>.allscores{max-width:none}
+/* Its heading lines up with the disclosure above it, open or closed. */
+@media(min-width:600px){.allscores{border:0}
+.allscores>summary{max-width:var(--col);margin:0 auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}}
 .allscores>:is(.ptake,.wlede,.punit,.notes){max-width:var(--col);margin-left:auto;margin-right:auto}
 .allscores>.ptake{margin-top:2.5rem}
 .pkey{margin:16px 0 0}

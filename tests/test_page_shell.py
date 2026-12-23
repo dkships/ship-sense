@@ -487,13 +487,13 @@ def test_a_preview_note_prints_once(page):
     assert sum("added after this round and answered" in n for n in notes) == 1
 
 
-def test_a_phone_joins_the_last_chart_table_to_the_scatter():
-    """The last chart kept its bottom margin on a phone, which left an empty
-    ruled box between two closed disclosures."""
+def test_the_last_chart_table_joins_the_scatter_at_every_width():
+    """The last chart kept its bottom margin, which left an empty ruled box
+    between two closed disclosures."""
     from src import page_growth
-    phone = _media_blocks(page_growth.CSS, "(max-width:760px)")
-    assert ".grow figure:last-child,.grow figure:last-child>.gdetail{margin-bottom:0}" in phone
-    assert ".grow figure:last-child>.gdetail{border-bottom:0}" in phone
+    css = page_growth.CSS.split("@media(max-width:760px)")[0]
+    assert ".grow figure:last-child,.grow figure:last-child>.gdetail{margin-bottom:0}" in css
+    assert ".grow figure:last-child>.gdetail{border-bottom:0}" in css
     html = lb.render_html(lb.load_ledger(lb.LEDGER))
     assert re.search(r"</figure>\s*</div>\s*<details class=\"gdetail allscores\">", html)
 
