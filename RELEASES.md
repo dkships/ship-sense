@@ -130,6 +130,7 @@ Registered on December 18 before any judge call ([NEXT_VERSION.md](NEXT_VERSION.
 - **Lines through names.** In Safari the rule above each feature in the Restraint example ran through the feature's name, at every width. It now sits above the name.
 - **Tables under the charts.** The table of cheapest models gives the score level as "80+" and lines up model names on the left, at every width. On a phone, the table of mistakes no longer scrolls sideways: each mistake has its five periods under it, one to a line.
 - **Links.** A follow-up the same day made the links to each example's files, and from each entry in the record, 44 pixels tall to a thumb, up from 30. Nothing on the page moved.
+- **Two smaller gaps.** The first fix above now applies at every width: on wider screens the same two rows had 126 pixels of blank space between them. In the board's rows on phones 390 pixels wide and up, the release date has more room before the price.
 - **How it was checked.** The lead agent loaded the page in headless WebKit, the engine Safari uses, and in headless Chromium at eight widths from 320 to 760 pixels. The page never scrolls sideways and logs no error; the head-to-head table still scrolls inside its own frame, by design. Nothing was viewed on a real phone or with a screen reader.
 
 ## v4.11 — Gemini 4 Neon takes the Google reviewer seat, and the whole board is read again

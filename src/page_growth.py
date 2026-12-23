@@ -80,10 +80,10 @@ CSS = """
 @media(max-width:1000px){.gmiss li{grid-template-columns:15rem minmax(0,1fr) repeat(3,3.75rem);gap:0 .75rem}}
 /* a model's name reads from the left, like the level before it */
 #cost :is(th,td):nth-child(2){text-align:left}
+/* The last chart's table and the full scatter after it are one list, not two boxes. */
+.grow figure:last-child,.grow figure:last-child>.gdetail{margin-bottom:0}
+.grow figure:last-child>.gdetail{border-bottom:0}
 @media(max-width:760px){.grow figure{margin-bottom:3.5rem}.grow h3{font-size:1.5rem}
- /* The last chart's table and the full scatter after it are one list, not two boxes. */
- .grow figure:last-child,.grow figure:last-child>.gdetail{margin-bottom:0}
- .grow figure:last-child>.gdetail{border-bottom:0}
  .grow table:not(.hist):not(.matrix):not(.stack) :is(th,td):first-child{padding-left:0}
  /* Five periods with intervals do not fit across: each takes a line under the mistake. */
  #misses table,#misses tbody{display:block}
