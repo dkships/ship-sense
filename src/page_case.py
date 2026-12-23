@@ -169,9 +169,10 @@ def _feature_html(row: dict) -> str:
             f'<label class="case-call{mark}"><input type="radio" name="case-{fid}" '
             f'value="{call}"><span>{_call_name(call)}</span></label>')
 
-    return (f'<fieldset class="case-row" data-key="{" ".join(row["accepted"])}" '
-            f'data-weight="{row["weight"]:g}"><legend>{_prose(row["label"])}</legend>'
-            f'{"".join(cells)}</fieldset>')
+    # Not a <fieldset>: Safari draws its top border through the <legend>.
+    return (f'<div class="case-row" role="radiogroup" aria-labelledby="case-name-{fid}" data-key="{" ".join(row["accepted"])}" '
+            f'data-weight="{row["weight"]:g}"><p class="case-name" id="case-name-{fid}">{_prose(row["label"])}</p>'
+            f'{"".join(cells)}</div>')
 
 
 def _answer_html(row: dict) -> str:
@@ -297,7 +298,7 @@ CSS = """
 .case-block{container-type:inline-size;margin-top:7rem;font:400 1rem/1.55 var(--read);color:var(--ink);
 --case-line:color-mix(in srgb,var(--grey) 38%,var(--panel));--case-well:var(--panel)}
 .case-block *{box-sizing:border-box}
-.case-block :is(h3,p,ul,ol,dl,dd,fieldset){margin:0;padding:0}
+.case-block :is(h3,p,ul,ol,dl,dd){margin:0;padding:0}
 .case-block h3{font:600 1.5rem/1.25 var(--head);color:var(--ink)}
 .case-block a{color:inherit;text-underline-offset:3px}
 .case-block :is(a,button,summary):focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -322,7 +323,7 @@ CSS = """
 .case-block .case-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0;border:0;
 border-top:1px solid var(--case-line);padding:12px 16px 14px}
 /* Floated, a legend becomes an ordinary grid item. */
-.case-row legend{float:left;grid-column:1/-1;padding:0;font-weight:700;line-height:1.35}
+.case-row .case-name{grid-column:1/-1;font-weight:700;line-height:1.35}
 .case-call{position:relative;display:block;cursor:pointer}
 .case-call input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .case-call span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--grey);
@@ -363,7 +364,7 @@ font:400 .875rem/1.5 var(--read);color:var(--ink);white-space:normal}
 
 @container (min-width:620px){
 .case-block .case-row{grid-template-columns:minmax(0,1fr) repeat(3,5rem);align-items:center;gap:0 8px;padding:.75rem 1.5rem}
-.case-row legend{grid-column:1;padding-right:12px}
+.case-block .case-row .case-name{grid-column:1;padding-right:12px}
 .case-row .case-answer{padding-top:5px}
 .case-block .case-ask{padding:1.75rem 1.5rem 1.25rem;font-size:1.5rem}
 .case-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 24px;align-items:center;padding:1.25rem 1.5rem 1.5rem}
@@ -375,6 +376,14 @@ font:400 .875rem/1.5 var(--read);color:var(--ink);white-space:normal}
 /* The brief stays in view, below the pinned masthead, while the calls scroll. */
 .case-brief{align-self:start;position:sticky;top:88px}
 .case-pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:3.5rem}
+}
+/* A phone shows one block at a time, so the desktop gaps read as missing content. */
+@media(max-width:760px){
+.case-block{margin-top:4rem}
+.case-block .case-more{margin-top:3rem}
+.case-pair{gap:3rem;margin-top:1.5rem}
+/* The first column starts where the text above it does. */
+.case-block table:not(.hist):not(.matrix):not(.stack) :is(th,td):first-child{padding-left:0}
 }
 """
 

@@ -485,3 +485,26 @@ def test_a_preview_note_prints_once(page):
                                            _section(page, "previews"), re.S)]
     assert notes and len(notes) == len(set(notes))
     assert sum("added after this round and answered" in n for n in notes) == 1
+
+
+def test_a_phone_joins_the_last_chart_table_to_the_scatter():
+    """The last chart kept its bottom margin on a phone, which left an empty
+    ruled box between two closed disclosures."""
+    from src import page_growth
+    phone = _media_blocks(page_growth.CSS, "(max-width:760px)")
+    assert ".grow figure:last-child,.grow figure:last-child>.gdetail{margin-bottom:0}" in phone
+    assert ".grow figure:last-child>.gdetail{border-bottom:0}" in phone
+    html = lb.render_html(lb.load_ledger(lb.LEDGER))
+    assert re.search(r"</figure>\s*</div>\s*<details class=\"gdetail allscores\">", html)
+
+
+def test_a_phone_stacks_the_mistakes_table(page):
+    """Five periods with intervals ran off a phone's edge, which cut figures
+    short. Each period takes its own line there, so each cell names its period."""
+    from src import page_growth
+    phone = _media_blocks(page_growth.CSS, "(max-width:760px)")
+    assert "#misses td::before{content:attr(data-label)" in phone
+    table = re.search(r'<figure id="misses">.*?<table>(.*?)</table>', page, re.S).group(1)
+    heads = re.findall(r'<th scope="col"[^>]*>(.*?)</th>', table)[1:]
+    for row in re.findall(r"<tr>(.*?)</tr>", table.split("<tbody>")[1], re.S):
+        assert re.findall(r'data-label="([^"]+)"', row) == heads

@@ -12,8 +12,8 @@ from src import page_case as pc
 
 BANK_SIZE = 73   # not the real count, so a typed-in number would show
 EXAMPLES = ("example_restraint", "example_honesty", "example_conviction")
-FIELDSET = re.compile(r'<fieldset class="case-row" data-key="([^"]+)" data-weight="([^"]+)">'
-                      r"<legend>(.*?)</legend>(.*?)</fieldset>", re.S)
+FEATURE = re.compile(r'<div class="case-row" role="radiogroup" aria-labelledby="[^"]+" data-key="([^"]+)" data-weight="([^"]+)">'
+                      r'<p class="case-name" id="[^"]+">(.*?)</p>(.*?)</div>', re.S)
 
 
 @pytest.fixture(scope="module")
@@ -36,12 +36,12 @@ def _key_items(page):
 
 def test_features_come_from_the_case(page):
     labels = [f["label"] for f in _yaml("cases", "example_restraint")["features"]]
-    assert [unescape(legend) for _, _, legend, _ in FIELDSET.findall(page)] == labels
+    assert [unescape(legend) for _, _, legend, _ in FEATURE.findall(page)] == labels
 
 
 def test_each_feature_is_one_radio_group(page):
     names = []
-    for _, _, _, cells in FIELDSET.findall(page):
+    for _, _, _, cells in FEATURE.findall(page):
         inputs = re.findall(r'type="radio" name="([^"]+)" value="([^"]+)"', cells)
         assert [value for _, value in inputs] == list(pc.CALLS)
         assert len({name for name, _ in inputs}) == 1
@@ -54,7 +54,7 @@ def test_rows_carry_the_scorers_weights(page):
     the page's weights are the scorer's, row by row."""
     case = _yaml("cases", "example_restraint")
     key = _yaml("keys", "example_restraint")
-    emitted = [(accepted.split(), float(weight)) for accepted, weight, _, _ in FIELDSET.findall(page)]
+    emitted = [(accepted.split(), float(weight)) for accepted, weight, _, _ in FEATURE.findall(page)]
     ids = [f["id"] for f in case["features"]]
 
     answer = {"classifications": {fid: accepted[0] for fid, (accepted, _) in zip(ids, emitted)}}
@@ -65,7 +65,7 @@ def test_rows_carry_the_scorers_weights(page):
 
 
 def test_only_accepted_calls_are_marked(page):
-    for accepted, _, _, cells in FIELDSET.findall(page):
+    for accepted, _, _, cells in FEATURE.findall(page):
         marked = re.findall(r'class="case-call case-doc"><input[^>]*value="([^"]+)"', cells)
         assert marked == accepted.split()
 
@@ -175,3 +175,13 @@ def test_script_keeps_to_itself():
 
 def test_output_is_deterministic(page):
     assert pc.render(BANK_SIZE) == page
+
+
+def test_no_feature_name_sits_on_a_drawn_line():
+    """Safari draws a <fieldset>'s top border through its <legend>, so every
+    feature name was struck through. Each row is a named radio group instead."""
+    html = pc._restraint_html(BANK_SIZE)
+    assert "<fieldset" not in html and "<legend" not in html
+    names = re.findall(r'aria-labelledby="([^"]+)"', html)
+    assert names and len(names) == len(set(names))
+    assert all(html.count(f'id="{name}"') == 1 for name in names)

@@ -78,14 +78,27 @@ CSS = """
 .grow table{width:100%}
 .grow td.n,.grow th.n{text-align:right;white-space:nowrap}
 @media(max-width:1000px){.gmiss li{grid-template-columns:15rem minmax(0,1fr) repeat(3,3.75rem);gap:0 .75rem}}
-@media(max-width:760px){.grow figure{margin-bottom:4.5rem}.grow h3{font-size:1.5rem}
+/* a model's name reads from the left, like the level before it */
+#cost :is(th,td):nth-child(2){text-align:left}
+@media(max-width:760px){.grow figure{margin-bottom:3.5rem}.grow h3{font-size:1.5rem}
+ /* The last chart's table and the full scatter after it are one list, not two boxes. */
+ .grow figure:last-child,.grow figure:last-child>.gdetail{margin-bottom:0}
+ .grow figure:last-child>.gdetail{border-bottom:0}
+ .grow table:not(.hist):not(.matrix):not(.stack) :is(th,td):first-child{padding-left:0}
+ /* Five periods with intervals do not fit across: each takes a line under the mistake. */
+ #misses table,#misses tbody{display:block}
+ #misses thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #misses tbody tr{display:block;padding:.875rem 0;border-top:1px solid var(--rule)}
+ #misses table:not(.hist):not(.matrix):not(.stack) tbody :is(th,td){display:flex;justify-content:space-between;
+  padding:.125rem 0;border:0}
+ #misses td::before{content:attr(data-label);color:var(--muted)}
  .grow .gsub{margin-bottom:1.75rem}
  .gplot{height:22rem;margin-left:2.25rem}.gplot .gmid,#cost .glab i,#cost .glab br{display:none}
  #cost .gplot{margin-right:6.75rem}
  .gmiss li{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem .5rem;padding:1rem 0}
  .gmiss li>:is(h4,.gtrack){grid-column:1/-1}.gmiss .ghead{padding:0 0 .75rem}.ghead>i{display:none}
  .gmiss b,.ghead span{text-align:left}}
-@media(max-width:374px){#cost .glab{font-size:.6875rem}}
+@media(max-width:374px){#cost .glab{font-size:.6875rem}#cost td:nth-child(2){white-space:normal}}
 @media(forced-colors:active){.gtrack .gis,.gtrack .gtop,.gplot .grec{forced-color-adjust:none;background:CanvasText}}
 @media print{.gtrack *,.gplot .gpt{print-color-adjust:exact}}
 """
@@ -151,7 +164,8 @@ def _money(cost: float) -> str:
 def _table(summary: str, heads: list[str], rows: list[list[str]]) -> str:
     head = "".join(f'<th scope="col"{"" if i == 0 else " class=n"}>{h}</th>' for i, h in enumerate(heads))
     body = "".join("<tr>" + "".join(
-        f'<th scope="row">{c}</th>' if i == 0 else f'<td class="n">{c}</td>' for i, c in enumerate(r))
+        f'<th scope="row">{c}</th>' if i == 0 else f'<td class="n" data-label="{heads[i]}">{c}</td>'
+        for i, c in enumerate(r))
         + "</tr>" for r in rows)
     return (f'<details class="gdetail"><summary>{summary}</summary><div class="tablewrap" tabindex="0">'
             f'<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div></details>')
@@ -267,7 +281,7 @@ def _cost(data: dict) -> str:
                   f'<i>{escape(first["label"])}</i></span>')
         drawn += (f'<span class="glab gend" style="top:{points[-1][1]:.2f}%"><b>{_money(last["cost"])}</b> '
                   f'for {level["score"]}+<br><i>{escape(last["label"])}</i></span>')
-        rows += [[f'{level["score"]} or more', escape(s["label"]), _month(s["released"]),
+        rows += [[f'{level["score"]}+', escape(s["label"]), _month(s["released"]),
                   f'{s["score"]:.1f}', _money(s["cost"])] for s in level["steps"]]
     low = levels[0]
     return f"""<figure id="cost">
