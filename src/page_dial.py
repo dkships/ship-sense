@@ -421,8 +421,8 @@ def render_svg(rows: list[dict], title: str, source: str, inks: dict,
         name = (f'{escape(row["label"])}<tspan dx="8" font-size="13" font-weight="400" fill="{inks["ink2"]}">'
                 f'{escape(lab_name(row["provider"]))}</tspan>')
         out += text(24, y + 5, name, 16, "ink", 'font-weight="600"')
-        out += (f'<path d="M{at(lo):.1f} {y}H{at(hi):.1f}" stroke="{ink}" stroke-opacity=".35" stroke-width="8" '
-                f'stroke-linecap="round"/>'
+        out += (f'<rect x="{at(lo):.1f}" y="{y - 4}" width="{at(hi) - at(lo):.1f}" height="8" rx="4" '
+                f'fill="{ink}" fill-opacity=".35"/>'
                 f'<circle cx="{at(value):.1f}" cy="{y}" r="6.5" fill="{ink}"/>')
         out += text(SVG_SCORE_X, y + 5, _score_text(value), 16, "ink", f'{end} font-weight="600"')
         out += text(SVG_RANGE_X, y + 5, f"{_score_text(lo)}\u2013{_score_text(hi)}", 12, extra=end)

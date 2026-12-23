@@ -225,8 +225,7 @@ def test_page_fonts_are_self_hosted_with_their_licences():
     # which no page could load, does not.
     shipped = {p.name for p in (lb.DOCS / "fonts").iterdir() if p.suffix in (".woff", ".woff2")}
     assert shipped == {f.file for f in (*lb._PAGE_FACES, *lb._CHART_FACES, *lb._CARD_FACES)}
-    for licence in ("OFL-Newsreader.txt", "OFL-PublicSans.txt", "OFL-B612.txt",
-                    "OFL-BarlowSemiCondensed.txt", "OFL-SourceSerif4.txt"):
+    for licence in ("OFL-Newsreader.txt", "OFL-PublicSans.txt", "OFL-SourceSerif4.txt"):
         assert "SIL Open Font License" in (lb.DOCS / "fonts" / licence).read_text()
 
 
@@ -2000,26 +1999,25 @@ def _card_band(svg):
 def test_card_leads_with_the_finding_in_embedded_fonts(tmp_path, monkeypatch):
     """Card v3: the finding is the headline, the top group's intervals are
     drawn on one labelled scale, the frontier is ink (no accent hue that reads
-    as a lab's), and the fonts travel inside the file: words in one face,
-    figures in the other."""
+    as a lab's), and the fonts travel inside the file: the headline
+    in the page's serif, rows and scales in its sans."""
     ledger = _tied_top_ledger(tmp_path, monkeypatch, n_models=6, n_top=3)
     svg = lb.render_card_svg(ledger)
     assert svg.count("@font-face") == len(lb._CARD_FACES)
-    assert svg.count("src:url(data:font/woff2;base64,") == len(lb._CARD_FACES)
-    head = re.search(r'<text[^>]*font-family="\'Barlow Semi Condensed\'[^"]*" '
+    assert len(re.findall(r"src:url\(data:font/woff2?;base64,", svg)) == len(lb._CARD_FACES)
+    head = re.search(r'<text[^>]*font-family="\'Source Serif 4\'[^"]*" '
                      rf'font-size="{lb._CARD_HEAD_PX}"[^>]*>([^<]+)<', svg)
     assert head and head.group(1) == escape(lb.CARD_TIE_LINE.format(n=3, m=6))
     faces = set(re.findall(r'font-family="([^"]+)"', svg))
-    assert faces == {lb._CARD_WORDS, lb._CARD_FIGURES}
-    # Every score, tick and date is a figure; no word is.
-    figures = re.findall(rf'font-family="{re.escape(lb._CARD_FIGURES)}"[^>]*>([^<]+)<', svg)
-    assert figures and all(re.search(r"\d", f) for f in figures)
-    # The card keeps its own ground, and its rows wear the page's yellow.
+    assert faces == {lb._CARD_SERIF, lb._CARD_WORDS}
+    assert {f.family for f in lb._CARD_FACES} == {"Source Serif 4", "Public Sans"}
+    # The card wears the page's ground, and its rows the page's yellow.
+    assert lb._CARD_BG == lb._PAGE_TOKENS["ground"]
     assert f'<rect width="{lb.CARD_W}" height="{lb.CARD_H}" fill="{lb._CARD_BG}"/>' in svg
     assert lb._CARD_BAND == lb._PAGE_TOKENS["zone-t"]
     # One interval bar per top-group model; a group this short draws them at
     # the tall stroke.
-    assert svg.count(f'stroke-width="{lb._CARD_TALL_CI_W:g}"') == 3
+    assert svg.count(f'height="{lb._CARD_TALL_CI_W:g}" rx=') == 3
     assert "#0f766e" not in svg
     assert lb.CARD_URL in svg and lb.CARD_AUTHOR in svg
 
@@ -2030,8 +2028,8 @@ def test_card_rows_open_up_when_few_models_could_rank_first():
     pitch, and a full group keeps the tight one."""
     def pitch(n):
         group = [_fake_model(f"m{i}", f"Model {i}", "openai", 94.0 - i * 0.3) for i in range(n)]
-        ys = [float(y) for y in re.findall(r'<line x1="[\d.]+" y1="([\d.]+)" x2="[\d.]+" '
-                                           r'y2="\1" stroke="#', lb._card_rows(group))]
+        ys = [float(y) for y in re.findall(r'y="([\d.]+)" width="[\d.]+" height="[\d.]+" '
+                                           r'rx="[\d.]+" fill="#', lb._card_rows(group))]
         return ys[1] - ys[0]
     assert pitch(3) > 1.5 * lb._CARD_ROW_PITCH
     assert pitch(9) == lb._CARD_ROW_PITCH
@@ -2059,7 +2057,7 @@ def test_a_short_card_group_fills_the_column_in_larger_type():
     assert lb._CARD_TALL_PX > lb.CARD_MIN_FONT_PX
     tick_y = re.search(r'y="([\d.]+)" text-anchor="middle"[^>]*>95<', short).group(1)
     assert float(tick_y) == lb._CARD_PLOT_BOTTOM + lb._CARD_DATE_GAP
-    widths = {float(w) for w in re.findall(r'stroke-width="([\d.]+)" stroke-linecap', short)}
+    widths = {float(w) for w in re.findall(r'height="([\d.]+)" rx="[\d.]+" fill="#', short)}
     assert widths and min(widths) > lb._CARD_CI_W
     full = rows(9)
     assert band_bottom(full) < lb._CARD_PLOT_BOTTOM
@@ -2074,7 +2072,7 @@ def test_card_headline_shrinks_to_fit_a_longer_line():
     assert size(lb.CARD_TIE_LINE.format(n=9, m=20)) == lb._CARD_HEAD_PX
     long_line = lb.CARD_NO_RANKS_LINE
     assert lb.CARD_MIN_FONT_PX <= size(long_line) < lb._CARD_HEAD_PX
-    assert len(long_line) * size(long_line) * lb._CARD_CHAR_EM <= lb.CARD_W - 2 * lb._CARD_PAD
+    assert len(long_line) * size(long_line) * lb._CARD_SERIF_EM <= lb.CARD_W - 2 * lb._CARD_PAD
 
 
 def test_card_pitch_wraps_safely_up_to_120_characters(monkeypatch):
@@ -2096,9 +2094,11 @@ def test_card_pitch_wraps_safely_up_to_120_characters(monkeypatch):
     second = re.search(rf'y="{lb._CARD_PITCH_Y:.1f}"[^>]*>([^<]+)<', head)
     assert first and second
     assert f"{first.group(1)} {second.group(1)}" == escape(pitch)
-    title_w = lb._card_width(lb.CARD_TITLE, lb._CARD_TITLE_PX) + lb._CARD_PITCH_GAP
-    assert title_w + lb._card_width(first.group(1), lb._CARD_PITCH_PX) <= room
-    assert lb._card_width(second.group(1), lb._CARD_PITCH_PX) <= room
+    em = lb._CARD_SERIF_EM
+    title_w = lb._card_width(lb.CARD_TITLE, lb._CARD_TITLE_PX, em) + lb._CARD_PITCH_GAP
+    address_w = lb._card_width(lb.CARD_URL, lb._CARD_FOOT_PX)      # ends the title's line
+    assert title_w + lb._card_width(first.group(1), lb._CARD_PITCH_PX, em) + address_w <= room
+    assert lb._card_width(second.group(1), lb._CARD_PITCH_PX, em) <= room
     # Past what two lines hold, the build stops rather than run off the card.
     monkeypatch.setattr(lb, "CARD_PITCH", pitch * 3)
     with pytest.raises(ValueError, match="CARD_PITCH"):
@@ -2522,8 +2522,8 @@ def test_the_other_card_states_are_unchanged():
     tie = _ranked_sole_first(others_reach_one=2)
     tie[0]["rank_hi"] = 4
     sole = _ranked_sole_first(others_reach_one=0)
-    expected = {"tie": "edae864644b9d1f7a6515c2ec8f5bceaa2e8e8b5878017623c6a76a5213311f4",
-                "sole": "8a38b77ce8858d39a766bbaa921f6c8afb3e8244af2a07a0ada8b66ebcf878c8"}
+    expected = {"tie": "0e6a7a49521942e08dd18eac74f9357229e1deb21ac710705bead4b8e13200cf",
+                "sole": "d40ebf1f47be326971c13bba812097030b8ee525a49af35ce320edcbe9bdf909"}
     for name, ranked in (("tie", tie), ("sole", sole)):
         group, line = lb._card_top_group(ranked)
         muted, note = lb._not_separated_rows((lb._sole_first(ranked) or (None, []))[1])

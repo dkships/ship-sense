@@ -1830,13 +1830,8 @@ _PAGE_FACES = (_FontFace("Source Serif 4", "400 600", _FontStyle.NORMAL, "Source
                _FontFace("Source Serif 4", 400, _FontStyle.ITALIC, "SourceSerif4-italic-latin.woff2"))
 # What the first screen sets.
 _PRELOADED = (_PAGE_FACES[0], _CHART_FACES[0], _CHART_FACES[2])
-# The share card carries its own faces inside the file.
-_CARD_FACES = (_FontFace("Barlow Semi Condensed", 500, _FontStyle.NORMAL,
-                         "BarlowSemiCondensed-500-latin.woff2"),
-               _FontFace("Barlow Semi Condensed", 600, _FontStyle.NORMAL,
-                         "BarlowSemiCondensed-600-latin.woff2"),
-               _FontFace("B612", 400, _FontStyle.NORMAL, "B612-400-latin.woff2"),
-               _FontFace("B612", 700, _FontStyle.NORMAL, "B612-700-latin.woff2"))
+# The share card carries the page's faces inside the file.
+_CARD_FACES = (_PAGE_FACES[0], *_CHART_FACES[:3])
 
 
 def _font_format(face: _FontFace) -> str:
@@ -6573,11 +6568,11 @@ Bank <code>{bank_hash}</code> ({bank_hash_label}), {bank_label}. Statistical met
 # the card shows about 550 px wide: how many models the paired tests can't
 # separate from #1, drawn as overlapping intervals on one labelled scale, and
 # the best score by release date. The full board stays on the page and in
-# docs/field.svg. It wears the page's colors: the enamel ground, two white
-# panels, and the yellow band under the models that could rank #1.
+# docs/field.svg. It wears the page's look: a white ground, serif headline,
+# and the yellow band under the models that could rank #1.
 #
 #   +-------------------------------------------------------------------+
-#   | Ship Sense                                                         |
+#   | Ship Sense                            dkships.github.io/ship-sense |
 #   | CARD_PITCH                                                         |
 #   | N of M current models could rank #1                (headline)      |
 #   | +-----------------------------+  +-----------------------------+  |
@@ -6586,7 +6581,7 @@ Bank <code>{bank_hash}</code> ({bank_hash_label}), {bank_label}. Statistical met
 #   | |▒ + k more that could rank #1|  |        ___●●●               |  |
 #   | |          90       95        |  |     __/                     |  |
 #   | +-----------------------------+  +-----------------------------+  |
-#   | version . date . bank . CIs        David Kelly  dkships.github.io  |
+#   | version . date . bank . CIs                            David Kelly |
 #   +-------------------------------------------------------------------+
 # --------------------------------------------------------------------------- #
 CARD_W, CARD_H = 1200, 630
@@ -6619,19 +6614,23 @@ CARD_AUTHOR = "David Kelly"
 CARD_URL = "dkships.github.io/ship-sense"
 
 # The page's fonts (_CARD_FACES, docs/fonts/) are embedded in the card, so
-# `make card` rasterizes the same way on any machine: Barlow Semi Condensed for
-# every word, B612 for every figure, as on the page's first chart. The
-# fallbacks only matter if a file is missing.
-_CARD_WORDS = "'Barlow Semi Condensed','Arial Narrow',Helvetica,Arial,sans-serif"
-_CARD_FIGURES = "B612,Verdana,sans-serif"
-_CARD_WORD_WEIGHT, _CARD_STRONG_WEIGHT = 500, 600      # the embedded Barlow weights
-_CARD_FIGURE_WEIGHT, _CARD_SCORE_WEIGHT = 400, 700     # and B612's
-_CARD_BG = "#d6dfdf"
-_CARD_PANEL = _TOKENS["paper"]
+# `make card` rasterizes the same way on any machine: Source Serif 4 for the
+# title, pitch and finding, Public Sans for rows, scales and the footer, as on
+# the page. The fallbacks only matter if a file is missing.
+_CARD_SERIF = "'Source Serif 4',Georgia,serif"
+_CARD_WORDS = "'Public Sans',Helvetica,Arial,sans-serif"
+_CARD_FIGURES = _CARD_WORDS
+_CARD_WORD_WEIGHT, _CARD_STRONG_WEIGHT = 400, 600
+_CARD_FIGURE_WEIGHT, _CARD_SCORE_WEIGHT = 400, 600
+_CARD_BG = _PAGE_TOKENS["ground"]
 _CARD_INK = _TOKENS["ink"]
 _CARD_MUTED_INK = _TOKENS["muted"]
 _CARD_RULE = _TOKENS["rule"]
 _CARD_BAND = _TOKENS["band"]
+_CARD_BAND_OPACITY = ".55"                  # the page's wash of the same yellow
+_CARD_BAND_EDGE = _PAGE_TOKENS["zone"]
+_CARD_BAND_EDGE_W = 5
+_CARD_CI_OPACITY, _CARD_CI_FAINT = ".38", ".2"
 # Gridlines over the band: ink let down, since the grey rule vanishes on yellow.
 _CARD_BAND_RULE_OPACITY = ".14"
 # Models outside the top group, drawn quiet on the chart.
@@ -6643,14 +6642,15 @@ _CARD_TITLE_PX, _CARD_TITLE_Y = 28, 66
 _CARD_PITCH_PX, _CARD_PITCH_Y = 24, 100
 _CARD_PITCH_GAP = 12                        # title to a pitch that runs on after it
 _CARD_HEAD_PX, _CARD_HEAD_Y = 64, 174
-_CARD_FOOT_PX = 24
+_CARD_FOOT_PX = 22
 # A mark's centre sits this share of the type size above the baseline.
 _CARD_MIDLINE = 0.35
 # Average glyph advance, in ems, measured on card copy in the embedded faces:
-# Barlow Semi Condensed 600 ran 0.38 to 0.44, and B612 0.49 to 0.65 (its digits
-# are 0.65 wide). Both are set a little over, since an over-wide estimate only
-# costs an early line break and an under-wide one runs text into the chart.
-_CARD_CHAR_EM = 0.44
+# Source Serif 4 ran 0.41 to 0.45 and Public Sans 0.45 to 0.51. Each is set a
+# little over, since an over-wide estimate only costs an early line break and an
+# under-wide one runs text into the chart. Figures alone run wider.
+_CARD_SERIF_EM = 0.46
+_CARD_CHAR_EM = 0.53
 _CARD_FIGURE_EM = 0.66
 
 # Left column: the top group as interval rows on one scale, on the band.
@@ -6679,13 +6679,8 @@ _CARD_TALL_PX = 28                          # a short group's names and scores
 _CARD_NOTE_LEAD = 1.3
 _CARD_NOTE_DESCENT = 0.3
 
-# The two white panels, the page's convention: the rows' panel spans the band's
-# bleed, the chart's the same pad around its plot. Both end under the tick and
-# date labels.
-_CARD_PANEL_RX = 8
-_CARD_PANEL_BOTTOM = 564
-_CARD_PANEL_PAD = 20
-_CARD_ROWS_CLIP = "card-rows-clip"          # rounds the band into its panel's corners
+_CARD_BAND_RX = 10
+_CARD_BAND_CLIP = "card-band-clip"          # rounds the yellow edge into the band's corners
 
 # Right column: the chart, on its panel.
 _CARD_CHART_X = 736
@@ -6732,23 +6727,18 @@ def _card_figure(x: float, y: float, text: str, px: float, ink: str,
     return _card_text(x, y, text, px, ink, weight, anchor, family=_CARD_FIGURES)
 
 
-def _card_panel(x: float, right: float) -> str:
-    """A white panel from the band's top to under the tick labels."""
-    return (f'<rect x="{x:g}" y="{_CARD_ROWS_TOP}" width="{right - x:g}" '
-            f'height="{_CARD_PANEL_BOTTOM - _CARD_ROWS_TOP}" rx="{_CARD_PANEL_RX}" '
-            f'fill="{_CARD_PANEL}"/>')
-
-
-def _card_rows_panel(band_bottom: float) -> str:
-    """The rows' panel with the band on it, the band's top corners clipped to
-    the panel's."""
+def _card_band_svg(band_bottom: float) -> str:
+    """The band under the rows: the page's yellow wash with its solid edge."""
     x = _CARD_PAD - _CARD_BAND_BLEED
-    right = _CARD_LEFT_END + _CARD_BAND_BLEED
-    panel = _card_panel(x, right)
-    return (f'<clipPath id="{_CARD_ROWS_CLIP}">{panel}</clipPath>{panel}'
-            f'<rect x="{x}" y="{_CARD_ROWS_TOP}" width="{right - x}" '
-            f'height="{band_bottom - _CARD_ROWS_TOP}" fill="{_CARD_BAND}" '
-            f'clip-path="url(#{_CARD_ROWS_CLIP})"/>')
+    width = _CARD_LEFT_END + _CARD_BAND_BLEED - x
+    height = band_bottom - _CARD_ROWS_TOP
+    clip = f'clip-path="url(#{_CARD_BAND_CLIP})"'
+    return (f'<clipPath id="{_CARD_BAND_CLIP}"><rect x="{x}" y="{_CARD_ROWS_TOP}" '
+            f'width="{width}" height="{height}" rx="{_CARD_BAND_RX}"/></clipPath>'
+            f'<rect x="{x}" y="{_CARD_ROWS_TOP}" width="{width}" height="{height}" '
+            f'fill="{_CARD_BAND}" fill-opacity="{_CARD_BAND_OPACITY}" {clip}/>'
+            f'<rect x="{x}" y="{_CARD_ROWS_TOP}" width="{_CARD_BAND_EDGE_W}" height="{height}" '
+            f'fill="{_CARD_BAND_EDGE}" {clip}/>')
 
 
 def _card_band_tick(x: float, band_bottom: float, tick_y: float, tick: int) -> str:
@@ -6866,22 +6856,24 @@ class _RowTone(str, Enum):
 
 def _card_row(r: dict, cy: float, scale: _CardScale, amap: dict[str, str],
               st: _CardRowStyle, tone: _RowTone = _RowTone.FULL) -> str:
-    """Name (with any pre-release tag), the 95% interval as an ink bar on the
-    shared scale with the lab's mark at the score, and the score: the page's
+    """Name (with any pre-release tag), the 95% interval as a tint of the
+    lab's colour on the shared scale with the lab's mark at the score, and the score: the page's
     first chart, row for row. The exact interval is the row's tooltip. A muted
     row draws its words in the muted ink and its interval fainter."""
     s = r["score"]
     ink = _CARD_MUTED_INK if tone is _RowTone.MUTED else _CARD_INK
-    opacity = ".35" if tone is _RowTone.MUTED else "1"
+    opacity = _CARD_CI_FAINT if tone is _RowTone.MUTED else _CARD_CI_OPACITY
+    left, right = scale.x(s["lo"]), scale.x(s["hi"])
     return (f'<g><title>{escape(r["label"])} {s["value"]:.1f} '
             f'[{s["lo"]:.1f}–{s["hi"]:.1f}]</title>'
             + _card_text(_CARD_PAD, cy + st.name_px * _CARD_MIDLINE, r["label"], st.name_px,
                          ink, _CARD_STRONG_WEIGHT, tail=_card_avail(amap.get(r["name"])))
-            + f'<line x1="{scale.x(s["lo"]):.1f}" y1="{cy:.1f}" x2="{scale.x(s["hi"]):.1f}" '
-              f'y2="{cy:.1f}" stroke="{_CARD_INK}" stroke-width="{st.ci_w:g}" '
-              f'stroke-linecap="butt" stroke-opacity="{opacity}"/>'
+            + _literal_tokens(
+                f'<rect x="{left:.1f}" y="{cy - st.ci_w / 2:.1f}" width="{right - left:.1f}" '
+                f'height="{st.ci_w:g}" rx="{st.ci_w / 2:g}" '
+                f'fill="{_provider_color(r.get("provider"))}" fill-opacity="{opacity}"/>')
             + _literal_tokens(_svg_mark(r.get("provider"), scale.x(s["value"]), cy,
-                                        st.mark_r, ring=_CARD_PANEL))
+                                        st.mark_r, ring=_CARD_BG))
             + _card_figure(_CARD_LEFT_END, cy + st.score_px * _CARD_MIDLINE,
                            f'{s["value"]:.1f}', st.score_px, ink, _CARD_SCORE_WEIGHT,
                            _TextAnchor.END)
@@ -6943,7 +6935,7 @@ def _card_rows(group: list[dict], note: tuple[str, ...] = (), muted: list[dict] 
     st = _card_row_style(short)
     scale = _card_scale(shown, st.name_px)
 
-    out = _card_rows_panel(band_bottom)
+    out = _card_band_svg(band_bottom)
     first = _CARD_SCALE_STEP * math.ceil(scale.lo / _CARD_SCALE_STEP)
     for t in range(first, int(scale.hi) + 1, _CARD_SCALE_STEP):
         out += _card_band_tick(scale.x(t), band_bottom, tick_y, t)
@@ -6971,7 +6963,7 @@ def _card_rows_muted(group: list[dict], note: tuple[str, ...], muted: list[dict]
     pitch, band_bottom, tick_y, top = _card_muted_geom(len(rows), len(note), st, short)
     scale = _two_ticks(_card_scale(rows, st.name_px))
 
-    out = _card_rows_panel(band_bottom)
+    out = _card_band_svg(band_bottom)
     first = _CARD_SCALE_STEP * math.ceil(scale.lo / _CARD_SCALE_STEP)
     for tick in range(first, int(scale.hi) + 1, _CARD_SCALE_STEP):
         out += _card_band_tick(scale.x(tick), band_bottom, tick_y, tick)
@@ -7019,13 +7011,14 @@ def _pitch_split(pitch: str, room: float) -> tuple[str, str]:
     The pitch is already at the card's smallest type, so past two lines there
     is no safe layout and the build stops with a clear message."""
     words = pitch.split()
-    title_w = _card_width(CARD_TITLE, _CARD_TITLE_PX) + _CARD_PITCH_GAP
+    title_w = _card_width(CARD_TITLE, _CARD_TITLE_PX, _CARD_SERIF_EM) + _CARD_PITCH_GAP
+    address_w = _card_width(CARD_URL, _CARD_FOOT_PX) + _CARD_PITCH_GAP      # ends the same line
     best = None
     for k in range(1, len(words)):
         first, second = " ".join(words[:k]), " ".join(words[k:])
-        w1 = title_w + _card_width(first, _CARD_PITCH_PX)
-        w2 = _card_width(second, _CARD_PITCH_PX)
-        if w1 > room or w2 > room:
+        w1 = title_w + _card_width(first, _CARD_PITCH_PX, _CARD_SERIF_EM)
+        w2 = _card_width(second, _CARD_PITCH_PX, _CARD_SERIF_EM)
+        if w1 > room - address_w or w2 > room:
             continue
         if best is None or max(w1, w2) < best[0]:
             best = (max(w1, w2), first, second)
@@ -7041,22 +7034,23 @@ def _card_head(line: str) -> str:
     (two balanced lines), so nothing below moves. The headline is set smaller
     (never under CARD_MIN_FONT_PX) when a longer line would not fit."""
     room = CARD_W - 2 * _CARD_PAD
-    fit = room / max(1, len(line) * _CARD_CHAR_EM)
+    fit = room / max(1, len(line) * _CARD_SERIF_EM)
     head_px = max(CARD_MIN_FONT_PX, min(_CARD_HEAD_PX, math.floor(fit)))
     headline = _card_text(_CARD_PAD, _CARD_HEAD_Y, line, head_px, _CARD_INK,
-                          _CARD_STRONG_WEIGHT)
-    if _card_width(CARD_PITCH, _CARD_PITCH_PX) <= room:
+                          _CARD_STRONG_WEIGHT, family=_CARD_SERIF)
+    if _card_width(CARD_PITCH, _CARD_PITCH_PX, _CARD_SERIF_EM) <= room:
         return (_card_text(_CARD_PAD, _CARD_TITLE_Y, CARD_TITLE, _CARD_TITLE_PX, _CARD_INK,
-                           _CARD_STRONG_WEIGHT)
+                           _CARD_STRONG_WEIGHT, family=_CARD_SERIF)
                 + _card_text(_CARD_PAD, _CARD_PITCH_Y, CARD_PITCH, _CARD_PITCH_PX,
-                             _CARD_MUTED_INK)
+                             _CARD_MUTED_INK, family=_CARD_SERIF)
                 + headline)
     first, second = _pitch_split(CARD_PITCH, room)
     run_on = (f'<tspan dx="{_CARD_PITCH_GAP}" font-size="{_CARD_PITCH_PX}" '
               f'font-weight="{_CARD_WORD_WEIGHT}" fill="{_CARD_MUTED_INK}">{escape(first)}</tspan>')
     return (_card_text(_CARD_PAD, _CARD_TITLE_Y, CARD_TITLE, _CARD_TITLE_PX, _CARD_INK,
-                       _CARD_STRONG_WEIGHT, tail=run_on)
-            + _card_text(_CARD_PAD, _CARD_PITCH_Y, second, _CARD_PITCH_PX, _CARD_MUTED_INK)
+                       _CARD_STRONG_WEIGHT, family=_CARD_SERIF, tail=run_on)
+            + _card_text(_CARD_PAD, _CARD_PITCH_Y, second, _CARD_PITCH_PX, _CARD_MUTED_INK,
+                         family=_CARD_SERIF)
             + headline)
 
 
@@ -7108,7 +7102,7 @@ def _card_marks(points: list[progression.Point], ax: _CardAxes) -> str:
     and a few points, so lab marks only pile up; the rows beside it name them."""
     metric = progression.Metric.SCORE
     return "".join(f'<circle cx="{ax.x(p.released):.1f}" cy="{ax.y(p.value(metric)):.1f}" '
-                   f'r="{_CARD_DOT_R:g}" fill="{_CARD_OTHER_DOT}" stroke="{_CARD_PANEL}" '
+                   f'r="{_CARD_DOT_R:g}" fill="{_CARD_OTHER_DOT}" stroke="{_CARD_BG}" '
                    f'stroke-width="1.25"/>' for p in points)
 
 
@@ -7116,7 +7110,7 @@ def _card_line_ends(steps: list[progression.Point], ax: _CardAxes) -> str:
     """Ink dots on the first and newest best, the two scores the chart prints."""
     metric = progression.Metric.SCORE
     return "".join(f'<circle cx="{ax.x(p.released):.1f}" cy="{ax.y(p.value(metric)):.1f}" '
-                   f'r="{_CARD_END_DOT_R:g}" fill="{_CARD_INK}" stroke="{_CARD_PANEL}" '
+                   f'r="{_CARD_END_DOT_R:g}" fill="{_CARD_INK}" stroke="{_CARD_BG}" '
                    f'stroke-width="2"/>' for p in {steps[0].name: steps[0],
                                                   steps[-1].name: steps[-1]}.values())
 
@@ -7151,7 +7145,7 @@ def _card_values(points: list[progression.Point], steps: list[progression.Point]
         out += (f'<text x="{lab.x:.1f}" y="{lab.y:.1f}" text-anchor="{lab.anchor.value}" '
                 f'font-family="{_CARD_FIGURES}" font-size="{CARD_MIN_FONT_PX}" '
                 f'font-weight="{_CARD_SCORE_WEIGHT}" '
-                f'fill="{_CARD_INK}" stroke="{_CARD_PANEL}" stroke-width="4" '
+                f'fill="{_CARD_INK}" stroke="{_CARD_BG}" stroke-width="4" '
                 f'paint-order="stroke">{escape(lab.text)}</text>')
     return out
 
@@ -7177,7 +7171,6 @@ def _card_progress(runs: list[dict]) -> str:
     path = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in corners)
     return (
         '<g id="card-progress">'
-        + _card_panel(_CARD_INNER_LEFT - _CARD_PANEL_PAD, _CARD_INNER_RIGHT + _CARD_PANEL_PAD)
         + _card_text(_CARD_INNER_LEFT, _CARD_CHART_TITLE_Y, CARD_CHART_TITLE,
                      _CARD_CHART_TITLE_PX, _CARD_INK, _CARD_STRONG_WEIGHT)
         + _card_text(_CARD_INNER_LEFT, _CARD_CHART_UNIT_Y, CARD_CHART_UNIT,
@@ -7191,21 +7184,23 @@ def _card_progress(runs: list[dict]) -> str:
         + '</g><!-- card-progress -->')
 
 
+def _card_address() -> str:
+    """The board's address, across from the title."""
+    return _card_text(CARD_W - _CARD_PAD, _CARD_TITLE_Y, CARD_URL, _CARD_FOOT_PX, _CARD_INK,
+                      _CARD_STRONG_WEIGHT, _TextAnchor.END)
+
+
 def _card_footer(run: dict) -> str:
-    """Version, board date and bank size on the left; the author and the
-    board's address on the right."""
+    """Version, board date and bank size on the left; the author on the right.
+    The board's address is in the head, beside the title."""
     when = _run_end(run)
     n_items = run["bank"].get("n_items")
     facts = [run.get("version"), when.isoformat() if when else None,
              CARD_BANK_NOTE.format(n=n_items) if n_items else None, CARD_CI_NOTE]
-    credit = (f'<tspan fill="{_CARD_MUTED_INK}" font-weight="{_CARD_WORD_WEIGHT}">'
-              f'{escape(CARD_AUTHOR)}</tspan><tspan dx="12">')
     return (_card_text(_CARD_PAD, _CARD_FOOT_Y, " · ".join(f for f in facts if f),
                        _CARD_FOOT_PX, _CARD_MUTED_INK)
-            + f'<text x="{CARD_W - _CARD_PAD}" y="{_CARD_FOOT_Y}" text-anchor="end" '
-              f'font-family="{_CARD_WORDS}" font-size="{_CARD_FOOT_PX}" '
-              f'font-weight="{_CARD_STRONG_WEIGHT}" '
-              f'fill="{_CARD_INK}">{credit}{escape(CARD_URL)}</tspan></text>')
+            + _card_text(CARD_W - _CARD_PAD, _CARD_FOOT_Y, CARD_AUTHOR, _CARD_FOOT_PX,
+                         _CARD_INK, _CARD_STRONG_WEIGHT, _TextAnchor.END))
 
 
 def render_card_svg(ledger: dict) -> str:
@@ -7229,7 +7224,7 @@ def render_card_svg(ledger: dict) -> str:
             f'viewBox="0 0 {CARD_W} {CARD_H}">\n'
             f'{_card_fonts()}\n'
             f'<rect width="{CARD_W}" height="{CARD_H}" fill="{_CARD_BG}"/>\n'
-            f'{_card_head(line)}\n'
+            f'{_card_head(line)}\n{_card_address()}\n'
             f'{_card_rows(group, note, muted)}\n'
             f'{_card_progress(runs)}\n'
             f'{_card_footer(run)}\n'

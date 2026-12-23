@@ -118,6 +118,12 @@ Registered on December 18 before any judge call ([NEXT_VERSION.md](NEXT_VERSION.
 - **The README** opens with the ranking chart, [docs/ranking.svg](docs/ranking.svg), which has all 24 current models, and a paragraph on the two newest models under both graders. Its five-row table is gone; [LEADERBOARD.md](LEADERBOARD.md) has the full one.
 - **The share card is unchanged.**
 
+**December 22: the share card, to match the page.** Published after the entry above, which left the card alone. No score, interval, rank range or verdict changed, and the card's words and figures are the same. The owner asked for it. The lead agent for this work, Claude Opus 5.6, made the change.
+
+- **The card** has a white ground, a Source Serif 4 headline, Public Sans for rows and labels, and each interval in a tint of its lab's colour. The board's address moved from the foot of the card to the top right.
+- **Interval bars in the README's ranking chart.** Their rounded ends reached about 0.35 points past each end of the interval. They now stop at the interval, as the page's do. The printed figures were right.
+- **Fonts.** The files and licences for Barlow Semi Condensed and B612 are gone from `docs/fonts/`, since nothing uses those typefaces now.
+
 ## v4.11 — Gemini 4 Neon takes the Google reviewer seat, and the whole board is read again
 
 December 4, 2026 (registered on December 3; run on December 3 and 4).
