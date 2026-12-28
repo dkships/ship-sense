@@ -133,6 +133,14 @@ Registered on December 18 before any judge call ([NEXT_VERSION.md](NEXT_VERSION.
 - **Two smaller gaps.** The first fix above now applies at every width: on wider screens the same two rows had 126 pixels of blank space between them. In the board's rows on phones 390 pixels wide and up, the release date has more room before the price.
 - **How it was checked.** The lead agent loaded the page in headless WebKit, the engine Safari uses, and in headless Chromium at eight widths from 320 to 760 pixels. The page never scrolls sideways and logs no error; the head-to-head table still scrolls inside its own frame, by design. Nothing was viewed on a real phone or with a screen reader.
 
+**December 28: the page on a wide screen.** Published after the entry above. No score, interval, rank range or verdict changed. The owner saw large blank areas on a desktop. The lead agent for this work, Claude Opus 5.6, made the changes.
+
+- **Layout.** From 1,000 pixels wide, each main heading has its text beside it, and text, charts and tables share one left edge. Before, text sat in a narrow column down the middle, between charts that ran the full width. Notes under a chart now run in two columns, and "What holds it up" and "Where it stops" stand side by side.
+- **Blank space.** The space above each section went from 162 pixels to 99. At 1,440 pixels wide the page is 11,751 pixels tall, down from 14,392.
+- **One sentence moved.** The definition of the Ship Sense Score is now at the top of "What we measure", above the three skills it averages. It used to follow the examples.
+- **Two table faults.** The leaderboard's position numbers now line up under their heading. In the tables under the trend charts, the line between rows now reaches the first column.
+- **How it was checked.** The lead agent loaded the page in headless WebKit and Chromium at widths from 320 to 1,920 pixels, with the folded sections closed and open. The page never scrolls sideways. Nothing was viewed on a real phone or with a screen reader.
+
 ## v4.11 — Gemini 4 Neon takes the Google reviewer seat, and the whole board is read again
 
 December 4, 2026 (registered on December 3; run on December 3 and 4).

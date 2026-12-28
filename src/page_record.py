@@ -167,11 +167,11 @@ def render() -> str:
 CSS = """
 #record :is(.rec-lead,.rec-list,.rec-all){font:400 1rem/1.6 var(--read);color:var(--ink)}
 #record :is(h3,ol,li p){margin:0;padding:0}
-#record .rec-lead{margin-top:0;margin-bottom:3rem;font:400 1.0625rem/1.65 var(--prose)}
+#record .rec-lead{margin-top:0;margin-bottom:2rem;font:400 1.0625rem/1.65 var(--prose)}
 #record a{color:inherit;text-underline-offset:3px}
 #record a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #record .rec-list{container-type:inline-size;list-style:none;border-top:1px solid var(--line)}
-.rec-entry{display:grid;gap:12px;padding:2rem 0 2.25rem;border-bottom:1px solid var(--line)}
+.rec-entry{display:grid;gap:12px;padding:1.75rem 0;border-bottom:1px solid var(--line)}
 .rec-when{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;font-size:.875rem;color:var(--ink2)}
 .rec-when time{color:var(--ink);font-weight:700}
 .rec-when a{padding:4px 0}
@@ -185,7 +185,7 @@ CSS = """
 .rec-figure strong{font-weight:700;color:var(--ink)}
 #record .rec-measure{margin-top:4px;font-size:.8125rem;color:var(--ink2);max-width:56ch}
 .rec-body{font:400 1.0625rem/1.6 var(--prose)}
-#record .rec-all{margin-top:2rem;margin-bottom:0}
+#record .rec-all{margin-top:1.5rem;margin-bottom:0}
 .rec-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @container (min-width:920px){
 .rec-entry{grid-template-columns:9rem minmax(0,1fr) minmax(0,1fr);gap:0 3rem}

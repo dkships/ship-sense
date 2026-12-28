@@ -1943,10 +1943,10 @@ CSS = _font_face_css() + "\n" + _root_css() + """
 html{-webkit-text-size-adjust:100%;overflow-x:hidden;scroll-padding-top:64px}
 @media(min-width:761px){html{font-size:112.5%}}
 body{margin:0;background:var(--ground);color:var(--text);font:400 1rem/1.6 var(--read);
---col:42rem;-webkit-font-smoothing:antialiased;overflow-x:clip}
-.wrap{max-width:calc(62rem + 80px);margin:0 auto;padding:0 40px}
-/* One reading column down the middle; charts and tables take the full measure. */
-.col,main>section>:is(h2,p,.gdetail,.notes,.choose){max-width:var(--col);margin-left:auto;margin-right:auto}
+--col:42rem;--split:repeat(2,minmax(0,1fr));-webkit-font-smoothing:antialiased;overflow-x:clip}
+.wrap{max-width:calc(68rem + 80px);margin:0 auto;padding:0 40px}
+/* One left edge for text, charts and tables. Reading text keeps a column's measure. */
+.col,main>section>:is(h2,p,.notes,.choose){max-width:var(--col)}
 .defs>*,.trusthead>*,.two>*{min-width:0}
 /* A chart or table sits on the page itself: no box. */
 .sheet{padding:0}
@@ -1984,7 +1984,7 @@ border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(13,4
 .moremenu a{padding:14px 18px}
 
 /* ---- hero: the question, a short abstract, then the ranking ---- */
-.herolead{padding:4.5rem 0 3.75rem}
+.herolead{padding:4rem 0 3rem}
 h1{font:400 clamp(2.5rem,5.4vw,3.75rem)/1.08 var(--head);letter-spacing:-.022em;color:var(--ink);margin:0;text-wrap:balance}
 .deck{font:400 1.25rem/1.6 var(--prose);color:var(--text);margin:1.75rem 0 0;text-wrap:pretty}
 .by{font-size:.9375rem;line-height:1.6;color:var(--muted);margin:1.5rem 0 0}
@@ -1994,7 +1994,7 @@ h1{font:400 clamp(2.5rem,5.4vw,3.75rem)/1.08 var(--head);letter-spacing:-.022em;
 .nw{white-space:nowrap}
 
 /* ---- sections ---- */
-section{padding:9rem 0 0}
+section{padding:5.5rem 0 0}
 /* A section's own top padding already clears the pinned bar. */
 section[id]{scroll-margin-top:-64px}
 h2{font:400 2.5rem/1.15 var(--head);letter-spacing:-.018em;color:var(--ink);margin-top:0;margin-bottom:1.5rem;
@@ -2002,7 +2002,7 @@ text-wrap:balance}
 h2 .meta{display:block;font:400 .875rem/1.45 var(--read);letter-spacing:0;color:var(--muted);
 margin-top:.75rem}
 h3{font:600 1.5rem/1.25 var(--head);letter-spacing:-.008em;color:var(--ink);margin:0 0 8px}
-.lead-in{font:400 1.0625rem/1.65 var(--prose);color:var(--text);margin-top:0;margin-bottom:3rem;text-wrap:pretty}
+.lead-in{font:400 1.0625rem/1.65 var(--prose);color:var(--text);margin-top:0;margin-bottom:2.5rem;text-wrap:pretty}
 .note{font-size:.875rem;line-height:1.6;color:var(--muted);margin:16px 0 0;max-width:var(--col);
 text-wrap:pretty}
 .note b{color:var(--text)}
@@ -2017,10 +2017,10 @@ text-wrap:pretty}
 .ocard{border-top:2px solid var(--ink);padding-top:8px}
 .ocard h4{font:600 1rem/1.3 var(--read);color:var(--ink);margin:0 0 4px}
 .ocard ul{list-style:none;padding:0;margin:0;font-size:.875rem;line-height:1.55;color:var(--text)}
-.formula{font:400 1.0625rem/1.65 var(--prose);margin-top:4rem;margin-bottom:0;color:var(--text)}
+.formula{font:400 1.0625rem/1.65 var(--prose);margin-top:-1.5rem;margin-bottom:2.5rem;color:var(--text);text-wrap:pretty}
 
 /* ---- the trust block: the gap ruler, two columns, every limit in full ---- */
-.ruler{margin:3.5rem 0 5rem;font-size:.9375rem;line-height:1.5}
+.ruler{margin:1rem 0 3.5rem;font-size:.9375rem;line-height:1.5}
 .ruler p{margin:0}
 .ruler .rtrack{position:relative;height:28px;margin:12px 0 14px}
 .ruler .rtrack.pair{height:16px;margin:16px 0 12px}
@@ -2041,10 +2041,10 @@ text-align:center}
 .ruler .raxis span:last-child::before{left:auto;right:0}
 .ruler .raxis span::before{content:"";position:absolute;left:50%;top:-5px;height:9px;
 border-left:1px solid var(--muted)}
-/* Each side of the ledger: its name on the left, its points in the reading measure. */
-.two{margin:0 0 4rem}
-.two>div{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 3rem;border-top:1px solid var(--line);padding:2rem 0 1.5rem}
-.two h3{margin:0}
+/* The two sides of the ledger stand beside each other. */
+.two{display:grid;grid-template-columns:var(--split);gap:0 3.5rem;margin:0 0 1rem}
+.two>div{border-top:2px solid var(--ink);padding:1.25rem 0 0}
+.two h3{margin:0 0 1.5rem}
 .two dl{margin:0;max-width:var(--col)}
 .two dt{font-weight:600;color:var(--ink)}
 .two dd{margin:.375rem 0 1.75rem;font:400 1.0625rem/1.65 var(--prose);text-wrap:pretty}
@@ -2084,7 +2084,7 @@ stroke:var(--paper);stroke-width:3px;stroke-linejoin:round}
 border-left-width:6px}
 .board th:first-child,.board td:first-child{padding-left:20px}
 .board th:last-child,.board td:last-child{padding-right:20px}
-.board .rank{width:4rem}
+.board .rank{width:3.5rem;text-align:left}
 tr.zone{background:color-mix(in srgb,var(--zone-t) 55%,var(--panel))}
 tr.zone td:first-child{box-shadow:inset 4px 0 var(--zone)}
 tr.zone td{border-bottom-color:var(--zone-line)}
@@ -2267,7 +2267,7 @@ font:600 .875rem/1 var(--read);color:var(--ink);text-align:center;padding:0 .5re
 table.matrix th.mwins{font:500 .75rem/1 var(--read);color:var(--muted)}
 
 /* ---- callout, limits, history ---- */
-.choose{font:400 1.0625rem/1.65 var(--prose);margin-top:3rem;margin-bottom:0;color:var(--text);text-wrap:pretty}
+.choose{font:400 1.0625rem/1.65 var(--prose);margin-top:2.5rem;margin-bottom:0;color:var(--text);text-wrap:pretty}
 .choose .label{font-weight:600;color:var(--ink);margin-right:.35em}
 .panel ul{margin:0;padding:0;list-style:none}
 .panel .vchange p{margin:0 0 10px;break-inside:avoid}
@@ -2292,7 +2292,7 @@ grid-template-rows:repeat(3,auto) 1fr;padding:18px 0;border-top:1px solid var(--
 .hist .vnote{grid-column:3;grid-row:1/-1;line-height:1.55}
 
 /* ---- the specialist views: one panel, five closed rows ---- */
-.folds{margin-top:9rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.folds{margin-top:5.5rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .folds section{padding:0;scroll-margin-top:0}
 .folds section+section{border-top:1px solid var(--line)}
 .fold>summary{display:flex;align-items:center;gap:16px;padding:1.5rem 0;cursor:pointer;
@@ -2306,13 +2306,13 @@ border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(-45deg)}
 .fold h2 .meta{margin:0}
 .fold>summary:hover h2{text-decoration:underline;text-decoration-thickness:1px;
 text-underline-offset:5px}
-.foldbody{padding:.5rem 0 4rem}
+.foldbody{padding:.5rem 0 3rem}
 .foldbody>.lead-in{max-width:var(--col)}
 @media print{.fold::details-content,.gdetail::details-content{content-visibility:visible;
 display:block}}
 
 /* ---- footer ---- */
-footer{margin-top:6rem;padding:2rem 0 5rem;font-size:.8125rem;line-height:1.6;color:var(--text)}
+footer{margin-top:3.5rem;padding:2rem 0 4rem;font-size:.8125rem;line-height:1.6;color:var(--text)}
 footer .wrap{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;align-items:flex-start}
 footer p{margin:6px 0 0;max-width:52em}
 footer .foot-brand{font:600 1.25rem/1 var(--head);color:var(--ink)}
@@ -2388,6 +2388,38 @@ mask-image:linear-gradient(to right,#000 82%,transparent)}
 .matrixwrap{display:block;-webkit-mask-image:none;mask-image:none}
 }
 
+/* ---- wide pages: a heading and what it says stand side by side ----
+   Every section opens on one split, heading left and text right; the charts
+   and tables take the whole measure, and the words after them run in two
+   columns, so no block leaves half the page empty.
+
+     Heading            Lead-in, in the reading measure
+     [ chart or table, the full width of the page      ]
+     fine print, column one    fine print, column two
+*/
+@media screen and (min-width:1000px){
+.herolead,main>section{display:grid;grid-template-columns:var(--split);column-gap:3.5rem;align-items:baseline}
+main>section>*{grid-column:1/-1;min-width:0}
+.herolead{max-width:none;grid-template-rows:auto 1fr}
+.herolead h1{font-size:clamp(2.5rem,4.6vw,3.75rem)}
+.herolead .deck{margin-top:0;grid-area:1/2/3;font-size:clamp(1.125rem,1.65vw,1.25rem)}
+.herolead .by{grid-area:2/1;align-self:start}
+main>section>h2{grid-column:1;margin-bottom:2rem}
+main>section>:is(.lead-in,.zonekey,.rec-lead){grid-column:2}
+/* The score's rule follows the lead-in it completes. */
+#measure>h2{grid-row:1/3}
+#measure>.formula{grid-column:2}
+/* No lead-in here: the count of models takes the text's place. */
+#progress>h2{grid-column:1/-1;max-width:none;display:grid;grid-template-columns:var(--split);column-gap:3.5rem;
+align-items:baseline;margin-bottom:2.5rem}
+#progress>h2 .meta{margin:0}
+.made,main>section>.choose{max-width:none;columns:2;column-gap:3.5rem}
+.notes,.panel ul{max-width:none;columns:2;column-gap:3.5rem}
+.panel li{break-inside:avoid}
+/* Grid items' margins add up: the next block's own space is enough. */
+main>section>:last-child{margin-bottom:0}
+}
+
 @media(max-width:900px){
 .runline{display:none}
 .mark{margin-right:auto}
@@ -2407,7 +2439,7 @@ mask-image:linear-gradient(to right,#000 82%,transparent)}
 .wrap{padding-left:16px;padding-right:16px}
 section{padding-top:4rem}
 .folds{margin-top:4rem}
-.formula{margin-top:3rem}
+.formula{margin-top:-1rem;margin-bottom:2rem}
 .two{margin-bottom:0}
 .gdetail>.notes{margin-top:.5rem}
 footer{margin-top:3rem;padding-bottom:3rem}
@@ -2419,7 +2451,7 @@ footer{margin-top:3rem;padding-bottom:3rem}
 h2{font-size:2rem}
 .lead-in{margin-bottom:2rem}
 .ruler{margin:2.5rem 0 3rem}
-.two>div{grid-template-columns:minmax(0,1fr);gap:1.25rem;padding-bottom:.5rem}
+.two{grid-template-columns:minmax(0,1fr);gap:1rem}
 .defs{grid-template-columns:1fr;gap:2.5rem}
 .gcards{grid-template-columns:1fr}
 .fold>summary{padding:18px 0;gap:12px}
@@ -2514,12 +2546,7 @@ CSS += """
 .prog .prow:hover path,.prog .prow:hover rect{transform-box:fill-box;transform-origin:center;transform:scale(1.3)}
 .prog .prow:hover line{opacity:.95}
 .prog.pnarrow,.prog.ptab{display:none}
-/* The full scatter opens to the page's whole measure; its words keep the column. */
-main>section>.allscores{max-width:none}
-/* Its heading lines up with the disclosure above it, open or closed. */
-@media(min-width:600px){.allscores{border:0}
-.allscores>summary{max-width:var(--col);margin:0 auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}}
-.allscores>:is(.ptake,.wlede,.punit,.notes){max-width:var(--col);margin-left:auto;margin-right:auto}
+.allscores>:is(.ptake,.wlede,.punit){max-width:var(--col)}
 .allscores>.ptake{margin-top:2.5rem}
 .pkey{margin:16px 0 0}
 .fieldwrap>.pkey:first-child{margin:0 0 16px}
@@ -6526,10 +6553,10 @@ call or change it. The cases are real product decisions, every score comes with 
 <h2>What we measure</h2>
 <p class="lead-in">"Product taste" is hard to score. These three skills can be checked against a
 documented answer, and each targets a known weakness in AI models.</p>
-<div class="defs sheet">{_dimension_cards()}</div>
-{page_case.render(bank_n)}
 <p class="formula">The <b>Ship Sense Score</b> (0&ndash;100) is the plain average of the three
 skill scores, so a skill with more cases can't dominate. It is reported with a 95% interval.</p>
+<div class="defs sheet">{_dimension_cards()}</div>
+{page_case.render(bank_n)}
 </section>
 
 {progress_section}
