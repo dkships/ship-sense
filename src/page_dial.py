@@ -81,11 +81,11 @@ CSS = """
 .dial-band .dial-bar{background:color-mix(in srgb,var(--c) 38%,var(--wash))}
 .dial-band .dial-dot{box-shadow:0 0 0 2px var(--wash)}
 .dial-band .dial-rank{color:var(--ink);font-weight:600}
-.dial-note{padding:.25rem 1rem;font-size:.9375rem;color:var(--ink)}
+.dial-note{padding:.25rem 1rem;font-size:.9375rem;color:var(--ink);text-wrap:balance}
 .dial .dial-note{padding:.375rem 1rem .875rem}
 .dial-band+.dial-rest,.dial-rest+.dial-band{margin-top:.375rem}
 
-.dial-foot{max-width:var(--col);margin:1.5rem auto 0;font-size:.875rem;line-height:1.6;color:var(--ink2)}
+.dial-foot{max-width:var(--col);margin:1.5rem 0 0;font-size:.875rem;line-height:1.6;color:var(--ink2)}
 
 .dial-more summary{width:fit-content;margin:1.25rem auto 0;padding:.75rem 1.375rem;border:1px solid var(--grey);
  border-radius:2rem;font-size:.9375rem;line-height:1.2;cursor:pointer;list-style:none}
@@ -97,12 +97,15 @@ CSS = """
 .dial-more[open]{display:flex;flex-direction:column}
 .dial-more[open] summary{order:1}
 
+@media screen and (min-width:1000px){.dial-foot{max-width:none;columns:2;column-gap:3.5rem}}
+
 /* a run without rank ranges has no last column */
 .dial-plain .dial-grid{grid-template-columns:16.5rem minmax(0,1fr) 3.25rem 6.25rem}
 
 @container (max-width:960px){
  .dial-grid{grid-template-columns:12.5rem minmax(0,1fr) 3rem 6rem 4.5rem;column-gap:.875rem;padding:0 .75rem}
  .dial-plain .dial-grid{grid-template-columns:12.5rem minmax(0,1fr) 3rem 6rem}
+ .dial .dial-note{padding-left:.75rem;padding-right:.75rem}
  .dial-name{line-height:1.25}
  .dial-name i{display:block;font-size:.8125rem}
 }

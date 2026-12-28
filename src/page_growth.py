@@ -29,12 +29,10 @@ COST_TITLE = "What a good score costs"
 
 CSS = """
 .grow h3{font:600 1.75rem/1.2 var(--head);letter-spacing:-.01em;color:var(--ink);text-wrap:balance}
-.grow :is(h3,.gsub,.gfoot,figure>.gdetail){max-width:var(--col);margin-left:auto;margin-right:auto}
-/* five periods with their intervals need the page's whole measure */
-.grow .gmiss~.gdetail{max-width:none}
+.grow :is(h3,.gsub,.gfoot){max-width:var(--col)}
 .grow h3{margin-top:0;margin-bottom:.75rem}
-.grow figure{margin:0 0 7rem;font-family:var(--read)}
-.grow .gsub{font:400 1.0625rem/1.65 var(--prose);color:var(--text);margin-top:0;margin-bottom:2.75rem;text-wrap:pretty}
+.grow figure{margin:0 0 4rem;font-family:var(--read)}
+.grow .gsub{font:400 1.0625rem/1.65 var(--prose);color:var(--text);margin-top:0;margin-bottom:2.25rem;text-wrap:pretty}
 .grow .gfoot{font-size:.875rem;line-height:1.6;color:var(--muted);margin-top:1.75rem;margin-bottom:1.25rem}
 .gplot{position:relative;height:30rem;margin:0 .5rem 4rem 2.75rem;border-bottom:1px solid var(--grey)}
 .gplot>*{position:absolute}
@@ -51,7 +49,7 @@ CSS = """
 .gplot .glab i{font-style:normal;color:var(--muted)}
 #cost .gplot{margin-right:9.5rem}
 #cost .glab{background:var(--panel);padding:0 .25rem 0 0}
-#cost .gend{left:100%;transform:translateY(-.75rem);padding-left:.75rem}
+#cost .gend{background:none;left:100%;transform:translateY(-.75rem);padding-left:.75rem}
 .gplot .gl80{border-color:var(--grey)}.gplot .gl90{border-color:var(--muted)}
 
 /* one row per kind of mistake: where it was, where it is */
@@ -76,8 +74,21 @@ CSS = """
 .gkey .gtrack{width:1rem}
 .gkey .gtrack i{left:50%}
 .grow table{width:100%}
+.grow tbody th{border-bottom:1px solid var(--hair)}
 .grow td.n,.grow th.n{text-align:right;white-space:nowrap}
 @media(max-width:1000px){.gmiss li{grid-template-columns:15rem minmax(0,1fr) repeat(3,3.75rem);gap:0 .75rem}}
+/* The page's split: a chart's title on the left, what it shows on the right. */
+@media screen and (min-width:1000px){
+.grow figure{display:grid;grid-template-columns:var(--split);column-gap:3.5rem;align-items:baseline}
+.grow figure>*{grid-column:1/-1;min-width:0}
+.grow figure>h3{grid-column:1}
+.grow figure>.gsub{grid-column:2}
+.grow .gfoot{max-width:none;columns:2;column-gap:3.5rem}
+#cost .gplot{height:24rem}
+/* Grid items' margins add up, where a block's would overlap. */
+.grow .gplot~.gfoot{margin-top:-.25rem}
+.grow figure>.gdetail{margin-bottom:0}
+}
 /* a model's name reads from the left, like the level before it */
 #cost :is(th,td):nth-child(2){text-align:left}
 /* The last chart's table and the full scatter after it are one list, not two boxes. */
@@ -214,8 +225,8 @@ above it. Large dots made fewer errors than every model before them.</p>
 {_month(first["released"])}) to {last["errors"]:.1f} ({escape(last["label"])}, {_month(last["released"])}); values in the table below">
 {_grid(plot, ERROR_TICKS, str)}{line}{marks}{labels}</div>
 <p class="gfoot">Halving time across all {every["models"]} dated models: {every["months"]} months, 95% interval
-[{every["lo"]}, {every["hi"]}]. The older word-match grader, reading the same answers, gives {word["months"]}
-[{word["lo"]}, {word["hi"]}], so the speed depends on the grader. Across the {best["models"]} that set a new best: {best["months"]} [{best["lo"]}, {best["hi"]}],
+<span class="nw">[{every["lo"]}, {every["hi"]}]</span>. The older word-match grader, reading the same answers, gives <span class="nw">{word["months"]}
+[{word["lo"]}, {word["hi"]}]</span>, so the speed depends on the grader. Across the {best["models"]} that set a new best: <span class="nw">{best["months"]} [{best["lo"]}, {best["hi"]}]</span>,
 which is flattered because a running best only moves one way. The models are the ones this board ran, and the earliest are
 all from one lab. The fit describes the past; it does not forecast.</p>
 {_table("The models that set a new best", ["Model", "Released", "Errors per 100"], rows)}

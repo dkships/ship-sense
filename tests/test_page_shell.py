@@ -57,8 +57,8 @@ def test_each_part_is_on_the_page_once(page):
     hero = page[page.index('<header class="hero">'):page.index("</header>")]
     assert '<figure class="dial"' in hero
     measure = _section(page, "measure")
-    assert (measure.index("Targets sycophancy") < measure.index("A Restraint example")
-            < measure.index("The <b>Ship Sense Score</b>"))
+    assert (measure.index("The <b>Ship Sense Score</b>") < measure.index("Targets sycophancy")
+            < measure.index("A Restraint example"))
     assert hero.index(lb.HERO_KICKER) < hero.index("could rank") < hero.index('<figure class="dial"')
     assert hero.index('<figure class="dial"') < hero.index(lb.HERO_DISCLOSURE)
     assert page.count('<div class="grow" id="growth">') == 1
@@ -243,6 +243,18 @@ def test_reading_text_is_never_small():
         size = re.search(part + r"\{[^}]*font:400 ([\d.]+)rem/", css)
         assert float(size[1]) >= 1.0625, part
     assert "--col:42rem" in css
+
+
+def test_wide_pages_set_each_heading_beside_its_text():
+    """Text sat in a centred strip between full-width charts, with 162px above
+    every section, so a desktop was mostly white until December 28, 2026."""
+    from src import page_growth
+    wide = "screen and (min-width:1000px)"
+    page, grow = _media_blocks(lb.CSS, " " + wide), _media_blocks(page_growth.CSS, " " + wide)
+    assert "main>section{display:grid;grid-template-columns:var(--split)" in page
+    assert ".grow figure{display:grid;grid-template-columns:var(--split)" in grow
+    assert float(re.search(r"\nsection\{padding:([\d.]+)rem", lb.CSS)[1]) <= 6
+    assert "margin-left:auto;margin-right:auto" not in page_growth.CSS
 
 
 def test_the_readme_ranking_chart_draws_every_current_model(board, ledger):

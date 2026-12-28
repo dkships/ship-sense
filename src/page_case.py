@@ -295,7 +295,7 @@ def render(bank_size: int) -> str:
 # carry the same meaning without colour.
 
 CSS = """
-.case-block{container-type:inline-size;margin-top:7rem;font:400 1rem/1.55 var(--read);color:var(--ink);
+.case-block{container-type:inline-size;margin-top:4.5rem;font:400 1rem/1.55 var(--read);color:var(--ink);
 --case-line:color-mix(in srgb,var(--grey) 38%,var(--panel));--case-well:var(--panel)}
 .case-block *{box-sizing:border-box}
 .case-block :is(h3,p,ul,ol,dl,dd){margin:0;padding:0}
@@ -352,8 +352,8 @@ background:var(--ink);color:var(--panel);font:700 .9375rem/1.2 var(--read)}
 .case-key li b{display:block}
 .case-key li{padding:8px 0;border-top:1px solid var(--case-line);font-size:.875rem}
 
-.case-block .case-more{margin-top:6rem}
-.case-pair{display:grid;gap:4rem;margin-top:2rem}
+.case-block .case-more{margin-top:4rem}
+.case-pair{display:grid;gap:4rem;margin-top:1.75rem}
 .case-static>p:not(.case-src){margin-top:10px;font:400 1.0625rem/1.6 var(--prose)}
 .case-block table{width:100%;margin-top:18px;border-collapse:collapse;}
 .case-block :is(th,td){padding:.875rem .75rem .875rem 0;border:0;border-top:1px solid var(--case-line);text-align:left;vertical-align:top;
@@ -374,10 +374,11 @@ font:400 .875rem/1.5 var(--read);color:var(--ink);white-space:normal}
 .case-foot :is(.case-key,.case-hard){grid-column:1/-1}
 }
 @container (min-width:920px){
-.case{grid-template-columns:minmax(0,5fr) minmax(0,9fr);gap:3.5rem}
+.case{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3.5rem}
 /* The brief stays in view, below the pinned masthead, while the calls scroll. */
 .case-brief{align-self:start;position:sticky;top:88px}
-.case-pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:3.5rem}
+/* The Conviction example has more to read, so it gets the wider side. */
+.case-pair{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3.5rem}
 }
 /* A phone shows one block at a time, so the desktop gaps read as missing content. */
 @media(max-width:760px){
